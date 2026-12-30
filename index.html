@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PATCH//TRACE</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Five broken systems. Five mysterious traces. One sharp mind. Play PATCH//TRACE, a free browser-based logic investigation game.">
+<meta property="og:title" content="PATCH//TRACE | Think. Trace. Repair.">
+<meta property="og:description" content="Investigate mysterious signal traces, discover the hidden transformation, and restore five broken systems.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0a1036">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230a1036'/%3E%3Cpath d='M2 11h4l4-6h4' stroke='%233ce7ff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-view="home">
+<canvas id="fx" aria-hidden="true"></canvas>
+<a class="skip" href="#main">Skip to the game</a>
+
+<header class="nav" id="nav">
+  <a class="logo" href="#home" aria-label="PATCH//TRACE home">PATCH<i>//</i>TRACE</a>
+  <nav aria-label="Main">
+    <button data-act="daily">Daily Glitch</button>
+    <a href="#practice">Practice Mode</a>
+    <a href="#leaderboard">Leaderboard</a>
+    <a href="#how-to-play">How to Play</a>
+  </nav>
+  <button class="icon sound" data-act="sound" aria-pressed="true" aria-label="Sound"></button>
+</header>
+
+<main id="main" tabindex="-1">
+
+<!-- Home -->
+<section class="view home" id="v-home">
+  <div class="hero">
+    <div class="pitch">
+      <h1>THINK YOU CAN<br>FIX THE GLITCH?</h1>
+      <p class="sub">Five broken systems. Five mysterious traces. One sharp mind.</p>
+      <div class="cta">
+        <button class="key big" id="play" data-act="play">PLAY NOW</button>
+        <button class="key ghost" data-act="daily">DAILY CHALLENGE</button>
+      </div>
+      <p class="tag">Think logically. Find the glitch. Restore the signal.</p>
+    </div>
+    <div class="board" id="board"></div>
+  </div>
+  <dl class="info" id="info"></dl>
+</section>
+
+<!-- Practice -->
+<section class="view" id="v-practice" hidden>
+  <h2>Practice Mode</h2>
+  <p class="lead">No countdown and unlimited probes. Pick a system and repair five traces at that level. Practice scores stay off the leaderboard.</p>
+  <div class="levels" id="levels"></div>
+</section>
+
+<!-- Play -->
+<section class="view play" id="v-play" hidden>
+  <header class="hud">
+    <button class="logo" data-act="pause" aria-label="PATCH//TRACE, pause and open menu">PATCH<i>//</i>TRACE</button>
+    <div class="where"><span id="mode"></span><b id="system"></b></div>
+    <div class="prog"><ol id="segs" aria-hidden="true"></ol><b id="count">01/05</b></div>
+    <div class="time" id="time" role="timer"><span>Time</span><b id="clock">1:00</b><i id="fuse"></i></div>
+    <div class="pts"><span>Score</span><b id="score">0</b></div>
+    <div class="strk" id="strk"><span>Streak</span><b id="streak">0</b></div>
+    <button class="icon" id="pause" data-act="pause" aria-label="Pause"></button>
+  </header>
+  <div class="lab">
+    <section class="traces" aria-labelledby="h-a">
+      <h3 id="h-a">SYSTEM TRACE</h3>
+      <p>Something is changing the signal. Discover the transformation.</p>
+      <div class="rows" id="rows"></div>
+    </section>
+    <section class="bench" aria-labelledby="h-b">
+      <div class="bh"><h3 id="h-b">INVESTIGATION</h3><span id="benchnote"></span></div>
+      <div class="rig" id="rig">
+        <div class="bits" id="bin" role="group" aria-label="Input bits, tap to change"></div>
+        <div class="box" id="box">
+          <svg id="wires" aria-hidden="true"></svg>
+          <div class="shell" aria-hidden="true"><i class="l"></i><i class="r"></i></div>
+          <div class="bug" id="bug" aria-hidden="true"></div>
+          <div class="pulses" id="pulses" aria-hidden="true"></div>
+        </div>
+        <div class="bits out" id="bout" role="group" aria-label="Output bits"></div>
+      </div>
+      <button class="key small ghost" id="probe" data-act="probe"></button>
+    </section>
+    <section class="patches" aria-labelledby="h-c">
+      <h3 id="h-c">SELECT YOUR PATCH</h3>
+      <div class="cards" id="cards" role="radiogroup" aria-labelledby="h-c"></div>
+    </section>
+    <div class="dock" id="dock">
+      <div class="say" id="say" role="status" aria-live="polite"></div>
+      <div class="acts" id="acts"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Results -->
+<section class="view results" id="v-results" hidden>
+  <h2 id="r-title">SYSTEM RESTORED!</h2>
+  <p class="lead" id="r-lead"></p>
+  <div class="line" id="r-line"></div>
+  <div class="tally">
+    <div class="final"><span>Final score</span><b id="r-score">0</b><em id="r-best"></em></div>
+    <dl id="r-stats"></dl>
+  </div>
+  <div class="cta">
+    <button class="key big" data-act="again">PLAY AGAIN</button>
+    <button class="key ghost" data-act="daily">DAILY CHALLENGE</button>
+    <a class="key ghost" href="#leaderboard">VIEW LEADERBOARD</a>
+    <button class="key ghost" data-act="copy" id="copy">COPY RESULT</button>
+    <a class="key ghost" href="#home">HOME</a>
+  </div>
+</section>
+
+<!-- Leaderboard -->
+<section class="view" id="v-leaderboard" hidden>
+  <div class="lbh">
+    <div><h2>Leaderboard</h2><p class="lead">These are local records: only rounds played in this browser. There is no global board connected, so you will never see made-up rivals here.</p></div>
+    <label class="nick">Leaderboard alias<input id="nick" maxlength="14" autocomplete="off" spellcheck="false" placeholder="GLITCH-HUNTER"><small>Use a made-up handle, not your real name. Records stay on this device.</small></label>
+  </div>
+  <div class="tabs" role="tablist"><button role="tab" data-tab="daily" id="tab-daily" aria-controls="ranks">Today’s daily</button><button role="tab" data-tab="play" id="tab-play" aria-controls="ranks">All rounds</button></div>
+  <div id="ranks" role="tabpanel"></div>
+</section>
+
+<!-- How to play -->
+<section class="view" id="v-how-to-play" hidden>
+  <h2>How to Play</h2>
+  <div class="steps" id="steps">
+    <div><h3>1. Read the trace</h3><p>Each trace shows a signal before and after it passed through a broken module. A glitch inside is changing it the same way every time.</p></div>
+    <div><h3>2. Probe the module</h3><p>Tap input bits to build your own signal, then send a probe. A lone 1 is a good start: watch where it lands. Timed rounds give you three probes per trace.</p></div>
+    <div><h3>3. Plug in a patch</h3><p>Pick the patch that explains every trace and run the diagnostic. You get three tries, and a wrong patch shows you exactly where it failed.</p></div>
+  </div>
+  <h3 class="mid">The six transformations</h3>
+  <p class="lead">Tap the bits to change the signal and see what each one does to it.</p>
+  <div class="demo bits" id="demo" role="group" aria-label="Demo signal, tap to change"></div>
+  <div class="ops" id="ops"></div>
+  <div class="combo-note"><b>Advanced traces can combine two transformations.</b><span>For example, reverse the signal first, then flip every bit. Follow the sequence in order.</span></div>
+  <div class="two">
+    <div><h3 class="mid">Why one trace is never enough</h3>
+      <p>1010 becomes 0101. Reversed? Flipped? Either fits. Then 1001 becomes 0110. Reversing 1001 leaves it unchanged, so the answer has to be Flip bits. Look for the trace that breaks your theory.</p></div>
+    <div><h3 class="mid">Scoring</h3><ul id="rules"></ul></div>
+  </div>
+  <p class="keys">On a keyboard: <kbd>1</kbd> to <kbd>4</kbd> pick a patch, <kbd>Enter</kbd> runs it, <kbd>H</kbd> asks for a hint, <kbd>P</kbd> pauses, <kbd>M</kbd> mutes.</p>
+  <div class="cta"><button class="key big" data-act="play">PLAY NOW</button><a class="key ghost" href="#practice">Practice first</a></div>
+</section>
+</main>
+
+<dialog id="menu" aria-labelledby="menu-t">
+  <h2 id="menu-t">Paused</h2>
+  <p>The clock is stopped and the trace is hidden.</p>
+  <button class="key" data-act="resume">RESUME</button>
+  <button class="key ghost" data-act="sound" id="menu-sound">Sound</button>
+  <button class="key ghost" data-act="restart">Restart round</button>
+  <button class="key ghost" data-act="quit">Quit to home</button>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script src="js/engine.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/art.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
