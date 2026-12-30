@@ -15,6 +15,14 @@ PATCH//TRACE is a browser-first logic investigation game. Each round has five sy
 
 There is no sign-in, payment, external API, analytics, or personal-information form.
 
+## Play online
+
+The GitHub Pages site is intended to be published at:
+
+<https://susaadhana.github.io/Patch-trace/>
+
+The link becomes playable after the GitHub Pages deployment workflow completes successfully. The game uses relative asset paths so it works from this project-site subpath.
+
 ## Run locally
 
 This is a static site. No build step or dependency installation is required.
@@ -31,23 +39,24 @@ Run the logic tests with Node.js 18 or newer:
 node --test tests/engine.test.js
 ```
 
-## Publish on GitHub Pages
+## GitHub Pages deployment
 
-1. Create a **public** repository named `patch-trace` under your GitHub account.
-2. Extract this ZIP, open a terminal in the extracted project folder, and run the Git commands below. This preserves the hidden deployment workflow.
-3. In **Settings → Pages**, choose **GitHub Actions** as the build and deployment source.
-4. Open the repository's **Actions** tab and confirm the `Deploy PATCH//TRACE to GitHub Pages` workflow finishes successfully after the push.
-5. The public URL will be `https://YOUR-USERNAME.github.io/patch-trace/`.
+This repository's default branch is `Main`. The workflow at `.github/workflows/pages.yml` runs on pushes to `Main` and can also be started manually from the Actions tab.
 
-The project uses relative asset paths, so it works from a repository subpath such as `/patch-trace/`.
+1. In **Settings → Pages**, choose **GitHub Actions** as the build and deployment source if it is not already selected.
+2. Open **Actions** and select **Deploy PATCH//TRACE to GitHub Pages**.
+3. Confirm the latest run completes successfully.
+4. Open <https://susaadhana.github.io/Patch-trace/> in a private/incognito window to verify the public site.
+
+To work on a local clone:
 
 ```bash
-git init
+git clone https://github.com/Susaadhana/Patch-trace.git
+cd Patch-trace
+# make your changes
 git add .
-git commit -m "Build PATCH//TRACE game"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/patch-trace.git
-git push -u origin main
+git commit -m "Update PATCH//TRACE"
+git push origin Main
 ```
 
 ## Project structure
