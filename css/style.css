@@ -251,9 +251,9 @@ h1{font-size:clamp(32px,10.2vw,46px)}
 .hud{display:grid;grid-template-columns:1fr auto auto auto;gap:6px 14px;padding:8px 14px}.hud .logo{display:none}.prog{grid-column:1/-1;grid-row:2}#segs{flex:1}#segs li{flex:1;height:7px}.prog b{font-size:15px}
 .strk{display:none}.time{min-width:62px}
 .lab{display:flex;flex-direction:column;gap:18px;padding:14px 14px 0}
-.traces>p{margin-bottom:10px}.row{padding:8px 10px}.rows{gap:8px}.rows.short{grid-template-columns:1fr 1fr}.rows.short .row div{grid-template-columns:28px repeat(var(--n),minmax(0,1fr));gap:3px}
-.rig{min-height:272px;height:272px;flex:none}.row u{height:22px;font-size:15px}.box:not(.loaded):not(.shown) .bug{width:min(34%,130px)}.bit{height:46px;font-size:21px;border-radius:8px}
-.cards{grid-template-columns:1fr 1fr;max-height:none}.card{min-height:128px;padding:14px 8px 10px}.card small{display:none}
+.traces>p{display:none}.traces h3{margin-bottom:8px}.row{padding:8px 10px}.rows{gap:8px}.rows.short{grid-template-columns:1fr 1fr}.rows.short .row div{grid-template-columns:28px repeat(var(--n),minmax(0,1fr));gap:3px}
+.rig{min-height:232px;height:232px;flex:none}.row u{height:22px;font-size:15px}.box:not(.loaded):not(.shown) .bug{width:min(17%,62px)}.bh h3{flex:none}.bit{height:46px;font-size:21px;border-radius:8px}
+.cards{grid-template-columns:1fr 1fr;max-height:none}.card{min-height:128px;padding:12px 8px 10px}.card b{font-size:15px}.card small{font-size:12.5px;line-height:1.3}
 .dock{grid-template-columns:1fr;gap:10px;margin:auto -14px 0;padding:10px 14px 14px}.say{min-height:0;border:0;background:none;padding:0 2px;font-size:14.5px}.say b{font-size:16px}
 .acts .key{font-size:15px;min-height:50px;padding:0 12px}
 .line{margin:24px -8px}.line::before,.line::after{top:24px}.stop{font-size:13px;gap:10px}.stop>.sys{width:52px;height:52px;padding:9px;border-radius:12px;border-width:3px}.jar{width:56px;height:56px;border-top-width:5px;padding:4px;border-radius:10px 10px 14px 14px}.jar .glitch{width:38px;height:34px}.stop span b{font-size:13px}
@@ -264,7 +264,7 @@ h1{font-size:clamp(32px,10.2vw,46px)}
 .podium{gap:8px}.pod{padding:12px 6px}.pod .glitch{width:48px;height:42px}.pod span{font-size:19px}.pod b{font-size:15px}.pod small{font-size:13px}
 table{font-size:14px}th,td{padding:10px 5px}th:first-child,td:first-child{width:28px}td b{font-size:16px}
 }
-@media(max-height:700px) and (min-width:1081px){.rig{min-height:300px}.card{min-height:112px;padding:10px}.card small{display:none}.board>svg{max-height:58vh}}
+@media(max-height:700px) and (min-width:1081px){.card{min-height:112px;padding:8px 8px 9px}.card svg{height:54px}.card b{font-size:15px}.traces>p{display:none}.traces h3{margin-bottom:10px}.rig{min-height:260px}.card small{font-size:12.5px;line-height:1.25}.board>svg{max-height:58vh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.box.open .bug{opacity:0}}
 
 

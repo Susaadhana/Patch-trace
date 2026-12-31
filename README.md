@@ -10,7 +10,7 @@ PATCH//TRACE is a browser-first logic investigation game. Each round has five sy
 - **Quick Round** creates a fresh five-puzzle sequence.
 - **Practice Mode** lets you study any level without a countdown.
 - A short, skippable first-play tutorial teaches the core idea in about 20 seconds.
-- Each puzzle has four candidate patches, three attempts, optional hints, and up to three probes.
+- Each puzzle has four candidate patches, three attempts, optional hints, and up to three probes. Asking the game to pick a probe costs a hint.
 - The later systems reveal fewer clues. You must probe them and use the new evidence before the diagnostic can run.
 - The final system introduces an alternating XOR mask.
 - Successful repairs award points for difficulty, time remaining, and streaks.

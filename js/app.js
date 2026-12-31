@@ -281,7 +281,7 @@ const alive = p => round && P === p; /* async steps stop if the player left */
 
 async function loadTrace(saved = null) {
   const puz = round.puzzles[round.i], n = puz.bits;
-  const p = P = saved ? { ...saved, out: new Set(saved.out) } : { ...puz, n, steps: puz.answer.steps, phase: 'load', left: puz.seconds, used: 0, wrong: 0, hints: 0, probes: round.mode === 'practice' ? Infinity : RULES.probes, sel: -1, out: new Set(), log: [], input: [], known: null, on: -1 };
+  const p = P = saved ? { ...saved, out: new Set(saved.out) } : { ...puz, n, steps: puz.answer.steps, phase: 'load', left: puz.seconds, used: 0, wrong: 0, hints: 0, clues: 0, probes: round.mode === 'practice' ? Infinity : RULES.probes, sel: -1, out: new Set(), log: [], input: [], known: null, on: -1 };
   $('mode').textContent = `Level ${p.level}, ${{ play: 'quick round', daily: 'daily #' + round.day.number, practice: 'practice' }[round.mode]}`;
   $('system').textContent = p.system;
   $('count').textContent = `0${round.i + 1}/05`;
@@ -303,7 +303,7 @@ async function loadTrace(saved = null) {
     if (p.sel >= 0) { $('box').className = 'box loaded'; drawWires(p.options[p.sel].steps, true); }
   } else { p.phase = 'solve'; pickRow(0); }
   if (p.minProbes > 0) {
-    say(`<b>Investigation required</b><span>These clues are deliberately incomplete. Send at least ${p.minProbes} probe${p.minProbes === 1 ? '' : 's'} to expose a unique patch.</span>`, 'tip');
+    say(`<b>Investigation required</b><span>More than one patch fits. Tap the input bits to build a signal, then send a probe.</span>`, 'tip');
   } else {
     say(`<b>${p.glitch} is scrambling this signal</b><span>Compare the traces, or change the input bits and send a probe.</span>`);
   }
@@ -353,17 +353,18 @@ function suggestedProbe() {
   return best && bestEliminated > 0 ? { input: best, eliminated: bestEliminated } : null;
 }
 function useSuggestedProbe() {
-  if (!P || P.phase !== 'solve') return;
+  if (!P || P.phase !== 'solve' || P.hints >= RULES.hints) return;
   const suggestion = suggestedProbe();
   if (!suggestion) {
     toast('No useful fresh signal is available');
     return;
   }
-  P.on = -1;
+  P.hints++; P.on = -1;
   setInput(suggestion.input, null);
-  drawRows();
+  drawRows(); drawActs();
+  say(`<b>Test signal loaded</b><span>Send this probe and compare the result with each patch. Costs ${RULES.hintCost} points if you solve it.</span>`, 'tip');
   $('benchnote').textContent = `Suggested signal should eliminate ${suggestion.eliminated} remaining patch${suggestion.eliminated === 1 ? '' : 'es'}.`;
-  Sound.tap();
+  persistDaily(); Sound.hint();
   $('probe').focus({ preventScroll: true });
 }
 function drawProbe() {
@@ -373,10 +374,12 @@ function drawProbe() {
   b.textContent = P.phase === 'done' ? 'Module repaired' : !P.probes ? 'No probes left' : P.known ? `Change a bit to probe (${left})` : `SEND PROBE (${left})`;
   if (P.phase === 'done' && !P.ok) b.textContent = 'Module revealed';
   if (suggest) {
-    const idea = P.phase === 'solve' && P.probes ? suggestedProbe() : null;
-    suggest.hidden = !idea;
-    suggest.disabled = !idea;
-    suggest.textContent = idea ? `USE SUGGESTED INPUT · ${idea.input.join('')}` : 'USE SUGGESTED INPUT';
+    /* Choosing a probe is the puzzle, so being handed one costs a hint. */
+    const idea = P.phase === 'solve' && P.probes && P.hints < RULES.hints ? suggestedProbe() : null;
+    const loaded = idea && !P.known && PT.same(idea.input, P.input);
+    suggest.hidden = !idea || loaded;
+    suggest.disabled = suggest.hidden;
+    suggest.textContent = 'PICK A PROBE FOR ME (1 HINT)';
   }
 }
 const stub = 28;
@@ -436,8 +439,8 @@ function drawActs() {
   if (live && P.minProbes > 0) {
     const viable = compatibleOptions().length;
     $('benchnote').textContent = viable === 1
-      ? 'One patch fits the evidence. Select it and run the diagnostic.'
-      : `${viable} patches still fit. Probe a new input to narrow the possibilities.`;
+      ? 'One patch fits the evidence'
+      : `${viable} patches still fit`;
   }
 }
 function choose(i) {
@@ -528,20 +531,20 @@ function finish(points) { round.time += P.used; round.log.push({ ok: P.ok, point
 
 function hint() {
   const p = P; if (p.phase !== 'solve' || p.hints >= RULES.hints) return;
-  p.hints++; persistDaily(); Sound.hint(); drawActs();
+  p.hints++; p.clues = (p.clues ?? p.hints - 1) + 1; persistDaily(); Sound.hint(); drawActs(); drawProbe();
   const r = PT.route(p.steps, p.n), cost = `<span>Costs ${RULES.hintCost} points if you solve it.</span>`;
-  if (p.hints === 1) {
+  if (p.clues === 1) {
     const flipsValues = p.steps.some(step => PT.PRIMS[step].inv || PT.PRIMS[step].flip);
     say(flipsValues
       ? `<b>Some bit values are flipped</b><span>Compare the 0s and 1s as well as their positions. ${RULES.hintCost} points spent.</span>`
       : `<b>No bit values are flipped</b><span>The module only moves positions. Each output keeps the same number of 1s. ${RULES.hintCost} points spent.</span>`, 'tip');
   }
-  else if (p.hints === 2) {
+  else if (p.clues === 2) {
     say(`<b>The first input bit lands in position ${r[0].at + 1}</b>${cost}`, 'tip');
     $('bin').children[0].classList.add('mark'); $('bout').children[r[0].at].classList.add('mark');
   } else {
     const k = p.options.findIndex((o, i) => o !== p.answer && !p.out.has(i));
-    if (k < 0) { p.hints--; drawActs(); say('<b>Only one patch is left</b><span>No hint spent. Run it.</span>', 'tip'); return; }
+    if (k < 0) { p.hints--; p.clues--; drawActs(); drawProbe(); say('<b>Only one patch is left</b><span>No hint spent. Run it.</span>', 'tip'); return; }
     p.out.add(k); document.querySelectorAll('.card')[k].disabled = true;
     if (p.sel === k) { p.sel = -1; document.querySelectorAll('.card')[k].setAttribute('aria-checked', false); $('box').className = 'box'; drawWires([]); drawActs(); }
     say(`<b>It is not ${p.options[k].name}</b>${cost}`, 'tip');

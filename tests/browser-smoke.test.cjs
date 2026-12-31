@@ -130,7 +130,12 @@ test('browser boots, completes a five-puzzle round, retries, shares, and navigat
     while (state.valid.length > 1 && probes < 3) {
       const suggest = page.locator('#suggest-probe');
       assert.equal(await suggest.isVisible(), true, `level ${level} should offer an informative probe`);
+      assert.doesNotMatch(await suggest.textContent(), /[01]{4,}/, 'the suggested signal must not be given away for free');
+      const hintsLeft = async () => Number((await page.locator('#acts [data-act="hint"]').textContent()).match(/\d/)[0]);
+      const hintsBefore = await hintsLeft();
       await suggest.click();
+      assert.equal(await hintsLeft(), hintsBefore - 1, 'a suggested probe should cost one hint');
+      assert.equal(await suggest.isVisible(), false, 'the same suggestion must not be charged twice');
       const before = await page.locator('#rows .row').count();
       const probeButton = page.locator('#probe');
       assert.equal(await probeButton.isEnabled(), true, 'suggested input should enable SEND PROBE');
