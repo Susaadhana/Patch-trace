@@ -92,12 +92,28 @@
     const answer = shuffle(fresh.length ? fresh : pool, rand)[0];
     used.add(answer.id);
 
-    /* Plausible decoys first: they share a step with the intended answer. */
+    /*
+     * Decoys must be genuinely plausible: each has at least one signal input
+     * on which it agrees with the answer. This guarantees an ambiguous starter
+     * trace can be constructed even for the XOR-mask finale.
+     */
+    const signalSpace = [];
+    for (let mask = 1; mask < (1 << n) - 1; mask++) {
+      signalSpace.push(Array.from({ length: n }, (_, i) => (mask >> (n - 1 - i)) & 1));
+    }
+    const allOptions = [...two, ...one].filter((option, index, list) =>
+      list.findIndex(other => signature(other.steps, n) === signature(option.steps, n)) === index
+    );
+    const plausible = allOptions.filter(option => option.id !== answer.id &&
+      signalSpace.some(input => same(apply(option.steps, input), apply(answer.steps, input)))
+    );
     const near = list => {
-      const l = shuffle(list.filter(o => o.id !== answer.id), rand), kin = o => o.steps.some(s => answer.steps.includes(s));
+      const l = shuffle(list, rand), kin = o => o.steps.some(s => answer.steps.includes(s));
       return [...l.filter(kin), ...l.filter(o => !kin(o))];
     };
-    const options = shuffle([answer, ...near(two).slice(0, cfg.decoyCombos), ...near(one).slice(0, 3 - cfg.decoyCombos)], rand);
+    const preferred = near(plausible);
+    const options = shuffle([answer, ...preferred.slice(0, 3)], rand);
+    if (options.length !== 4) throw new Error('Could not create four plausible patches for level ' + level);
     const decoys = options.filter(o => o !== answer);
 
     /* Candidate probes are non-uniform signals. A probe reports the real output. */
