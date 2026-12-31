@@ -107,6 +107,12 @@ test('browser boots, completes a five-puzzle round, retries, shares, and navigat
     await waitForPuzzle();
     let state = await inspectOptions();
 
+    if (level === 5) {
+      await page.locator('#acts [data-act="hint"]').click();
+      assert.match(await page.locator('#say').textContent(), /Some bit values are flipped/,
+        'the XOR-mask hint must not claim that values are only moved');
+    }
+
     if (level === 1) {
       assert.equal(state.valid.length, 1, 'the first puzzle should have one solution');
       const wrong = state.options.find(option => !option.valid);
@@ -135,6 +141,10 @@ test('browser boots, completes a five-puzzle round, retries, shares, and navigat
     }
 
     assert.equal(state.valid.length, 1, `level ${level} must become uniquely solvable from its evidence`);
+    if (level >= 3) {
+      assert.match(await page.locator('#benchnote').textContent(), /One patch fits the evidence/,
+        'the advanced-level status should use correct singular wording');
+    }
     await selectAndRun(state.valid[0], level);
     await page.waitForFunction(() => !!document.querySelector('#acts [data-act="next"]'));
     await page.locator('#acts [data-act="next"]').click();
@@ -143,10 +153,37 @@ test('browser boots, completes a five-puzzle round, retries, shares, and navigat
   assert.equal(await page.locator('#v-results').isVisible(), true, 'a complete five-puzzle round should reach results');
   assert.match(await page.locator('#r-lead').textContent(), /five|glitches|caught|signal/i);
 
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.locator('#copy').click();
+  await page.waitForFunction(() => document.querySelector('#copy')?.textContent === 'COPIED');
+  const shareText = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(shareText, /PATCH\\/\\/TRACE/);
+  assert.match(shareText, /Can you beat my signal score/);
+
   // Same-hash results links must still navigate.
   await page.evaluate(() => history.replaceState({}, '', location.pathname + '#leaderboard'));
   await page.locator('#v-results a[href="#leaderboard"]').click();
   assert.equal(await page.locator('#v-leaderboard').isVisible(), true, 'VIEW LEADERBOARD should work when its hash is already active');
+
+  await page.evaluate(() => history.replaceState({}, '', location.pathname + '#practice'));
+  await page.locator('.nav nav a[href="#practice"]').click();
+  assert.equal(await page.locator('#v-practice').isVisible(), true, 'Practice Mode should work when its hash is already active');
+  assert.match(await page.locator('.lvl[data-level="5"] small').textContent(), /XOR mask combined/);
+
+  await page.evaluate(() => history.replaceState({}, '', location.pathname + '#how-to-play'));
+  await page.locator('.nav nav a[href="#how-to-play"]').click();
+  assert.equal(await page.locator('#v-how-to-play').isVisible(), true, 'How to Play should open from a same-hash navigation');
+  assert.equal(await page.locator('#v-how-to-play .mid').first().textContent(), 'The seven transformations');
+  assert.equal(await page.locator('#ops .op').count(), 7);
+
+  await page.evaluate(() => history.replaceState({}, '', location.pathname + '#home'));
+  await page.locator('.nav .logo').click();
+  assert.equal(await page.locator('#v-home').isVisible(), true, 'Home should work when its hash is already active');
+  const spacing = await page.locator('.pitch .tagline-intro').evaluate(el => ({
+    introBottom: parseFloat(getComputedStyle(el).marginBottom),
+    buttonTop: parseFloat(getComputedStyle(document.querySelector('.pitch .cta')).marginTop)
+  }));
+  assert.ok(spacing.introBottom >= 20 && spacing.buttonTop >= 18, 'home copy should have breathing room before the primary buttons');
 
   // The daily lock is stored before play, independent of the chosen alias.
   await page.locator('.nav nav [data-act="daily"]').click();
