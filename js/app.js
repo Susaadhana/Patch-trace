@@ -511,9 +511,7 @@ function lose(why) {
 }
 const lockBits = () => $('bin').querySelectorAll('button').forEach(b => b.disabled = true);
 const focusNext = () => document.querySelector('[data-act=next]').focus({ preventScroll: true });
-function finish(points) { round.time += P.used; round.log.push({ ok: P.ok, points, level: P.level })
-  if (!P.ok && triesLeft()) round.runs++; /* running out of time counts as a miss */
-}
+function finish(points) { round.time += P.used; round.log.push({ ok: P.ok, points, level: P.level }); }
 
 function hint() {
   const p = P; if (p.phase !== 'solve' || p.hints >= RULES.hints) return;
