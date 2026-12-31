@@ -548,7 +548,7 @@ function copy() {
   const modeLabel = { daily: 'DAILY GLITCH #' + r.day.number, play: 'QUICK ROUND', practice: 'PRACTICE LEVEL ' + r.level }[r.mode];
   const grid = r.log.map(l => l.ok ? '🟩' : '⬛').join('');
   const gameUrl = location.href.split('#')[0];
-  const text = `PATCH//TRACE | ${modeLabel}\\n${grid}\\nScore: ${fmt(r.score)} points • Accuracy: ${r.acc}% • Time: ${clock(r.time)}\\nCan you beat my signal score?\\nPlay: ${gameUrl}`;
+  const text = `PATCH//TRACE | ${modeLabel}\n${grid}\nScore: ${fmt(r.score)} points • Accuracy: ${r.acc}% • Time: ${clock(r.time)}\nCan you beat my signal score?\nPlay: ${gameUrl}`;
   const ok = () => { $('copy').textContent = 'COPIED'; toast('Result copied'); };
   const old = () => { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); const done = document.execCommand('copy'); t.remove(); done ? ok() : toast('Copying is blocked in this browser'); };
   navigator.clipboard?.writeText ? navigator.clipboard.writeText(text).then(ok, old) : old();
