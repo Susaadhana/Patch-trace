@@ -266,3 +266,42 @@ table{font-size:14px}th,td{padding:10px 5px}th:first-child,td:first-child{width:
 }
 @media(max-height:700px) and (min-width:1081px){.rig{min-height:300px}.card{min-height:112px;padding:10px}.card small{display:none}.board>svg{max-height:58vh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.box.open .bug{opacity:0}}
+
+
+/* First-play tutorial: a compact, keyboard-friendly three-choice challenge. */
+.tagline-intro{margin:10px 0 0;color:var(--soft);font-size:15px;max-width:44ch;line-height:1.45}
+.warmup{width:min(620px,calc(100vw - 28px));padding:clamp(20px,4vw,34px);border:1px solid #4d64b9;border-radius:24px;background:radial-gradient(circle at 85% 0%,#344a9d77,transparent 42%),var(--panel);color:var(--ink);box-shadow:0 24px 90px #050821cc}
+.warmup::backdrop{background:#05081bdc;backdrop-filter:blur(7px)}
+.warm-top{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--cyan);font:700 13px var(--show);letter-spacing:.1em}
+.warm-top b{padding:7px 11px;border:1px solid var(--line);border-radius:9px;color:var(--lime);font-variant-numeric:tabular-nums}
+.warmup h2{font-size:clamp(25px,5vw,38px);line-height:1.05;margin:24px 0 10px}
+.warm-copy{color:var(--soft);line-height:1.5}
+.warm-copy strong{color:var(--ink);font-family:var(--show);letter-spacing:.12em}
+.warm-signal{display:flex;align-items:center;justify-content:center;gap:clamp(12px,4vw,34px);margin:22px 0;padding:18px 12px;background:#0d1746;border:1px solid var(--line);border-radius:16px}
+.warm-signal div{display:grid;gap:8px;text-align:center}
+.warm-signal span{font:700 11px var(--show);letter-spacing:.12em;color:var(--soft)}
+.warm-signal b{font:800 clamp(20px,5vw,30px) var(--show);letter-spacing:.18em;color:var(--cyan);white-space:nowrap}
+.warm-signal div:last-child b{color:var(--violet)}
+.warm-signal>i{font-style:normal;font-size:28px;color:var(--lime)}
+.warm-options{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.warm-options button{display:grid;justify-items:center;gap:7px;text-align:center;padding:15px 9px;min-width:0;border:1px solid var(--line);border-radius:14px;background:#1a245e;color:var(--ink);transition:transform .15s,border-color .15s,background .15s}
+.warm-options button:hover{transform:translateY(-3px);border-color:var(--cyan)}
+.warm-options button>span{font-size:24px;color:var(--cyan)}
+.warm-options button>b{font:700 15px var(--show)}
+.warm-options button>small{font-size:12px;line-height:1.3;color:var(--soft)}
+.warm-options button.chosen{border-color:var(--violet);background:#332b78}
+.warm-options button.correct{border-color:var(--lime);background:#263e46;box-shadow:0 0 0 2px #c4ff3e30}
+#warm-feedback{min-height:48px;margin:16px 0 0;color:var(--soft);line-height:1.45}
+.warm-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px}
+.warm-actions button{min-height:48px}
+@media(max-width:520px){
+ .warm-options{grid-template-columns:1fr}
+ .warm-options button{grid-template-columns:34px 1fr;grid-template-rows:auto auto;justify-items:start;text-align:left;align-items:center;padding:10px 13px}
+ .warm-options button>span{grid-row:1/3;font-size:23px}
+ .warm-options button>small{grid-column:2}
+ .warm-signal{gap:10px;padding:14px 8px}
+ .warm-signal b{letter-spacing:.1em}
+ .warm-actions{flex-direction:column-reverse;align-items:stretch}
+ .warm-actions button{width:100%}
+ .tagline-intro{margin:0 auto;max-width:36ch}
+}
