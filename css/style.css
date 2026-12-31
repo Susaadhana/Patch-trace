@@ -305,3 +305,14 @@ table{font-size:14px}th,td{padding:10px 5px}th:first-child,td:first-child{width:
  .warm-actions button{width:100%}
  .tagline-intro{margin:0 auto;max-width:36ch}
 }
+
+/* Probe actions stay grouped and thumb-friendly on narrow displays. */
+.probe-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;width:100%}
+.probe-actions .key{max-width:100%;white-space:normal;line-height:1.2;padding:8px 16px}
+#suggest-probe{border-color:#6554c7;color:#d6ceff}
+#suggest-probe:hover{border-color:var(--violet);background:#32296e}
+#suggest-probe[hidden]{display:none!important}
+@media(max-width:640px){
+  .probe-actions{display:grid;grid-template-columns:1fr;width:100%;gap:8px}
+  .probe-actions .key{width:100%;min-height:44px;font-size:13px;letter-spacing:.02em}
+}
