@@ -238,7 +238,7 @@ dialog[open]{display:grid;gap:16px;animation:pop .25s var(--ease)}dialog p{color
 /* Tablet and below: navigation becomes a bottom bar */
 @media(max-width:820px){
 .nav nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--deep);justify-content:space-around;gap:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}
-.nav nav>*{flex:1;justify-content:center;text-align:center;padding:0 4px;font-size:14px;line-height:1.15;min-height:52px}
+.nav nav>*{flex:1;min-width:0;justify-content:center;text-align:center;padding:0 2px;font-size:13px;line-height:1.15;min-height:52px}
 .nav nav>*::after{left:25%;right:25%;bottom:auto;top:0}
 .nav .sound{margin-left:auto}.hud .logo{display:none}body:not([data-view=play]) main{padding-bottom:60px}
 }
