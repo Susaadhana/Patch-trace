@@ -15,6 +15,13 @@ try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } cat
 if (!Array.isArray(store.runs)) store.runs = [];
 if (!Array.isArray(store.dailyAttempts)) store.dailyAttempts = [];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
+const DAILY_SAVE = 'patchtrace.daily.inprogress';
+function persistDaily() {
+  if (!round || round.mode !== 'daily' || !P || P.phase === 'done' || !round.ranked) return;
+  try { localStorage.setItem(DAILY_SAVE, JSON.stringify({ day: round.day.key, round, puzzle: { ...P, out: [...P.out] } })); } catch {}
+}
+function clearDailySave() { try { localStorage.removeItem(DAILY_SAVE); } catch {} }
+function readDailySave(day) { try { const s = JSON.parse(localStorage.getItem(DAILY_SAVE) || 'null'); return s?.day === day ? s : null; } catch { return null; } }
 const me = () => store.name || 'Player 1';
 const dailyRun = () => store.runs.find(r => r.mode === 'daily' && r.day === PT.daily().key);
 const hasDailyAttempt = day => store.dailyAttempts.includes(day) ||
@@ -259,7 +266,8 @@ function launchRound(mode, level = 0) {
   beginWarmupClock();
 }
 function startRound(mode, level = 0) {
-  const d = PT.daily();
+  const d = PT.daily(), saved = mode === 'daily' ? readDailySave(d.key) : null;
+  if (saved) { round = saved.round; P = { ...saved.puzzle, out: new Set(saved.puzzle.out) }; if ($('menu').open) $('menu').close(); Sound.start(); show('play'); $('score').textContent = round.score; loadTrace(P); toast('Daily challenge resumed'); return; }
   const seed = mode === 'daily' ? 'daily ' + d.key : 'r' + Math.random() + Date.now();
   const alreadyAttempted = mode === 'daily' && hasDailyAttempt(d.key);
   const ranked = mode === 'play' || (mode === 'daily' && !alreadyAttempted);
@@ -271,9 +279,9 @@ function startRound(mode, level = 0) {
 }
 const alive = p => round && P === p; /* async steps stop if the player left */
 
-async function loadTrace() {
+async function loadTrace(saved = null) {
   const puz = round.puzzles[round.i], n = puz.bits;
-  const p = P = { ...puz, n, steps: puz.answer.steps, phase: 'load', left: puz.seconds, used: 0, wrong: 0, hints: 0, probes: round.mode === 'practice' ? Infinity : RULES.probes, sel: -1, out: new Set(), log: [], input: [], known: null, on: -1 };
+  const p = P = saved ? { ...saved, out: new Set(saved.out) } : { ...puz, n, steps: puz.answer.steps, phase: 'load', left: puz.seconds, used: 0, wrong: 0, hints: 0, probes: round.mode === 'practice' ? Infinity : RULES.probes, sel: -1, out: new Set(), log: [], input: [], known: null, on: -1 };
   $('mode').textContent = `Level ${p.level}, ${{ play: 'quick round', daily: 'daily #' + round.day.number, practice: 'practice' }[round.mode]}`;
   $('system').textContent = p.system;
   $('count').textContent = `0${round.i + 1}/05`;
@@ -284,17 +292,22 @@ async function loadTrace() {
   $('rows').innerHTML = '<div class="skel"></div>'.repeat(p.rows);
   const bugI = p.level - 1; $('box').className = 'box'; $('bug').innerHTML = Art.bug(bugI); $('pulses').innerHTML = '';
   $('cards').innerHTML = p.options.map((o, i) => `<button class="card" role="radio" aria-checked="false" data-c="${i}" data-steps="${o.steps.join(',')}"><kbd>${i + 1}</kbd>${Art.icon(o.steps)}<b>${o.name}</b><small>${o.desc}</small></button>`).join('');
-  drawWires([]); setInput(p.traces[0].input, null);
+  drawWires([]); setInput(p.input?.length ? p.input : p.traces[0].input, p.known || null);
   $('bin').querySelectorAll('button').forEach(b => b.disabled = true);
   say(`<b>Connecting to the ${p.system.toLowerCase()}</b><span>${p.glitch} is somewhere in there.</span>`); drawActs(); scrollTo(0, 0);
-  await wait(650); if (!alive(p)) return;
-  p.phase = 'solve'; pickRow(0);
+  await wait(saved ? 0 : 650); if (!alive(p)) return;
+  if (saved) {
+    p.phase = 'solve'; const shown = p.on >= 0 ? evidence()[p.on] : null;
+    if (shown) { setInput(shown.input, shown.output); drawRows(); } else { setInput(p.input, p.known); drawRows(); }
+    document.querySelectorAll('.card').forEach((card, i) => { card.disabled = p.out.has(i); card.setAttribute('aria-checked', String(p.sel === i)); });
+    if (p.sel >= 0) { $('box').className = 'box loaded'; drawWires(p.options[p.sel].steps, true); }
+  } else { p.phase = 'solve'; pickRow(0); }
   if (p.minProbes > 0) {
     say(`<b>Investigation required</b><span>These clues are deliberately incomplete. Send at least ${p.minProbes} probe${p.minProbes === 1 ? '' : 's'} to expose a unique patch.</span>`, 'tip');
   } else {
     say(`<b>${p.glitch} is scrambling this signal</b><span>Compare the traces, or change the input bits and send a probe.</span>`);
   }
-  drawActs();
+  drawActs(); persistDaily();
 }
 const evidence = () => [...P.traces, ...P.log];
 function compatibleOptions() {
@@ -408,7 +421,7 @@ async function probe() {
   await Promise.all(output.map((b, i) => pulse(dot(b, '#a68bff'), [{ left: '50%', top: '50%', opacity: 0 }, { left: x(i), top: '80%', opacity: 1 }, { left: x(i), top: '100%' }], 380)));
   if (!alive(p)) return;
   $('pulses').innerHTML = ''; $('box').classList.remove('busy');
-  p.log.push({ input, output }); p.phase = 'solve'; pickRow(evidence().length - 1); drawActs();
+  p.log.push({ input, output }); p.phase = 'solve'; pickRow(evidence().length - 1); drawActs(); persistDaily();
   const viable = compatibleOptions().length;
   say(`<b>Probe recorded</b><span>${viable === 1 ? 'Only one patch now matches every trace. Select it and run the diagnostic.' : viable + ' patches still fit. Change the signal and probe again.'}</span>`, 'tip');
   drawProbe();
@@ -429,7 +442,7 @@ function drawActs() {
 }
 function choose(i) {
   if (P.phase !== 'solve' || P.out.has(i) || !P.options[i]) return;
-  P.sel = i; Sound.pick();
+  P.sel = i; persistDaily(); Sound.pick();
   document.querySelectorAll('.card').forEach((c, k) => c.setAttribute('aria-checked', k === i));
   $('box').className = 'box loaded'; drawWires(P.options[i].steps, true); drawActs();
   say(`<b>${P.options[i].name} is loaded</b><span>Follow its wires against the traces, then run the diagnostic.</span>`, 'tip');
@@ -515,7 +528,7 @@ function finish(points) { round.time += P.used; round.log.push({ ok: P.ok, point
 
 function hint() {
   const p = P; if (p.phase !== 'solve' || p.hints >= RULES.hints) return;
-  p.hints++; Sound.hint(); drawActs();
+  p.hints++; persistDaily(); Sound.hint(); drawActs();
   const r = PT.route(p.steps, p.n), cost = `<span>Costs ${RULES.hintCost} points if you solve it.</span>`;
   if (p.hints === 1) {
     const flipsValues = p.steps.some(step => PT.PRIMS[step].inv || PT.PRIMS[step].flip);
@@ -543,6 +556,7 @@ setInterval(() => {
   if (view !== 'play' || !round || P.phase !== 'solve' || $('menu').open) return;
   P.used += dt; if (round.mode === 'practice') return drawClock();
   P.left = Math.max(0, P.left - dt); drawClock();
+  if (round.mode === 'daily' && Math.floor(P.used) !== ticked) { ticked = Math.floor(P.used); persistDaily(); }
   const s = Math.ceil(P.left); if (s <= 10 && s && s !== ticked) { ticked = s; Sound.tick(); }
   if (!P.left) lose('Time ran out');
 }, 100);
@@ -581,6 +595,7 @@ function results() {
     store.runs = store.runs.sort(rank).filter((x, i, all) => x.day === r.day.key || all.slice(0, i).filter(y => y.mode === x.mode).length < 50);
     store.best = Math.max(prev, r.score); save();
   }
+  if (r.mode === 'daily') clearDailySave();
   round = null; show('results');
   const all = wins === 5;
   $('r-title').textContent = wins >= 3 ? 'SYSTEM RESTORED!' : 'SIGNAL STILL SHAKY';
@@ -609,13 +624,13 @@ const ACT = {
   play: () => launchRound('play'), daily: () => launchRound('daily'), again: () => startRound(lastRound?.mode || 'play', lastRound?.level),
   suggest: useSuggestedProbe,
   sound: () => { store.sound = !store.sound; save(); drawSound(); Sound.tap(); },
-  pause, resume: () => $('menu').close(), restart: () => startRound(round.mode, round.level), quit: () => goHash('home'),
+  pause, resume: () => $('menu').close(), restart: () => { if (round?.mode === 'daily') { toast('Daily progress is saved. Resume it instead.'); $('menu').close(); } else startRound(round.mode, round.level); }, quit: () => { persistDaily(); goHash('home'); },
   probe, run, hint, next, copy,
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACT[b.dataset.act](); });
 $('bin').addEventListener('click', e => {
   const i = e.target.dataset.i; if (i === undefined || P.phase !== 'solve') return;
-  const a = [...P.input]; a[i] ^= 1; Sound.tap(); P.on = -1;
+  const a = [...P.input]; a[i] ^= 1; Sound.tap(); P.on = -1; persistDaily();
   const seen = evidence().findIndex(t => PT.same(t.input, a));
   if (seen >= 0) pickRow(seen); else { setInput(a, null); drawRows(); $('benchnote').textContent = 'Your own signal'; }
   $('bin').children[i].focus({ preventScroll: true });
