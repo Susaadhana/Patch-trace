@@ -316,3 +316,11 @@ table{font-size:14px}th,td{padding:10px 5px}th:first-child,td:first-child{width:
   .probe-actions{display:grid;grid-template-columns:1fr;width:100%;gap:8px}
   .probe-actions .key{width:100%;min-height:44px;font-size:13px;letter-spacing:.02em}
 }
+
+/* Give the home-page explainer and primary actions clear breathing room. */
+.pitch .tagline-intro{margin:10px 0 22px;max-width:42ch;line-height:1.5}
+.pitch .cta{margin-top:18px;gap:14px}
+@media(min-width:641px){
+  .pitch .tagline-intro{margin-bottom:24px}
+  .pitch .cta{margin-top:20px}
+}
