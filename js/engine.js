@@ -1,32 +1,37 @@
 /* PATCH//TRACE puzzle engine. Pure logic, no DOM. Exposes window.PT.
-   A transformation is a list of steps. Each step moves bits (map) and may flip them (inv). */
+   A transformation is a list of steps. Each step moves bits and may flip them. */
 (() => {
   const PRIMS = {
-    rev: { name: 'Reverse',      desc: 'Reads the signal back to front', short: 'reverse it', map: (i, n) => n - 1 - i },
-    rol: { name: 'Rotate left',  desc: 'Every bit moves one place left, first wraps to last', short: 'rotate it left', map: (i, n) => (i - 1 + n) % n },
-    ror: { name: 'Rotate right', desc: 'Every bit moves one place right, last wraps to first', short: 'rotate it right', map: (i, n) => (i + 1) % n },
-    swp: { name: 'Swap pairs',   desc: 'Neighbours trade places, two by two', short: 'swap its pairs', map: i => i ^ 1 },
-    not:  { name: 'Flip bits',   desc: 'Every 0 becomes 1, every 1 becomes 0', short: 'flip its bits', map: i => i, inv: true },
+    rev:  { name: 'Reverse', desc: 'Reads the signal back to front', short: 'reverse it', map: (i, n) => n - 1 - i },
+    rol:  { name: 'Rotate left', desc: 'Every bit moves one place left, first wraps to last', short: 'rotate it left', map: (i, n) => (i - 1 + n) % n },
+    ror:  { name: 'Rotate right', desc: 'Every bit moves one place right, last wraps to first', short: 'rotate it right', map: (i, n) => (i + 1) % n },
+    swp:  { name: 'Swap pairs', desc: 'Neighbours trade places, two by two', short: 'swap its pairs', map: i => i ^ 1 },
+    not:  { name: 'Flip bits', desc: 'Every 0 becomes 1 and every 1 becomes 0', short: 'flip its bits', map: i => i, inv: true },
     half: { name: 'Swap halves', desc: 'The first half trades places with the second half', short: 'swap its halves', map: (i, n) => (i + n / 2) % n },
+    msk:  { name: 'XOR mask 1010…', desc: 'XORs the signal with an alternating 1010… mask', short: 'XOR it with 1010…', map: i => i, flip: i => i % 2 === 0 },
   };
 
-  /* One entry per puzzle in a round. Tune difficulty here. */
+  /* One entry per puzzle in a round. Harder levels deliberately reveal less. */
   const LEVELS = [
-    { system: 'Door lock',    glitch: 'Nib',  bits: 4, rows: 3, answer: 'single', decoyCombos: 0, seconds: 60 },
-    { system: 'Tram signal',  glitch: 'Tuft', bits: 6, rows: 3, answer: 'single', decoyCombos: 0, seconds: 75 },
-    { system: 'Weather buoy', glitch: 'Fizz', bits: 6, rows: 3, answer: 'single', decoyCombos: 2, seconds: 90 },
-    { system: 'Radio mast',   glitch: 'Mox',  bits: 6, rows: 3, answer: 'flip',   decoyCombos: 2, seconds: 105 },
-    { system: 'Satellite',    glitch: 'Grub', bits: 8, rows: 4, answer: 'combo',  decoyCombos: 2, seconds: 120 },
+    { system: 'Door lock',    glitch: 'Nib',  bits: 4, rows: 3, minProbes: 0, answer: 'single', decoyCombos: 0, seconds: 60 },
+    { system: 'Tram signal',  glitch: 'Tuft', bits: 6, rows: 3, minProbes: 0, answer: 'single', decoyCombos: 0, seconds: 75 },
+    { system: 'Weather buoy', glitch: 'Fizz', bits: 6, rows: 2, minProbes: 1, answer: 'single', decoyCombos: 2, seconds: 90 },
+    { system: 'Radio mast',   glitch: 'Mox',  bits: 6, rows: 2, minProbes: 1, answer: 'flip',   decoyCombos: 2, seconds: 105 },
+    { system: 'Satellite',    glitch: 'Grub', bits: 8, rows: 1, minProbes: 2, answer: 'mask',   decoyCombos: 2, seconds: 120 },
   ];
 
   const RULES = { tries: 3, hints: 3, probes: 3, hintCost: 40, wrongCost: 50, streakBonus: 25, perSecond: 2, minimum: 50 };
   const basePoints = level => 100 + 50 * level;
 
-  /* Where does each input bit end up, and is it flipped? */
+  /* Track each bit's destination and whether its value has been flipped. */
   function route(steps, n) {
     return Array.from({ length: n }, (_, i) => {
       let at = i, inv = false;
-      for (const s of steps) { at = PRIMS[s].map(at, n); if (PRIMS[s].inv) inv = !inv; }
+      for (const s of steps) {
+        const primitive = PRIMS[s];
+        if (primitive.inv || (primitive.flip && primitive.flip(at, n))) inv = !inv;
+        at = primitive.map(at, n);
+      }
       return { at, inv };
     });
   }
@@ -49,7 +54,7 @@
     const seen = new Set(singles().map(o => signature(o.steps, n)));
     seen.add(signature([], n));
     const out = [];
-    for (const a of ['rev', 'rol', 'ror', 'swp', 'half']) for (const b of Object.keys(PRIMS)) {
+    for (const a of ['rev', 'rol', 'ror', 'swp', 'half', 'msk']) for (const b of Object.keys(PRIMS)) {
       if (a === b) continue;
       const sig = signature([a, b], n);
       if (!seen.has(sig)) { seen.add(sig); out.push(describe([a, b])); }
@@ -76,13 +81,18 @@
 
   function makePuzzle(level, rand, used = new Set()) {
     const cfg = LEVELS[level - 1], n = cfg.bits;
-    const one = singles(), two = combos(n);
-    const pool = cfg.answer === 'single' ? one : cfg.answer === 'flip' ? two.filter(o => o.steps.includes('not')) : two;
+    const allSingles = singles(), allCombos = combos(n);
+    const one = level === 5 ? allSingles : allSingles.filter(o => !o.steps.includes('msk'));
+    const two = level === 5 ? allCombos : allCombos.filter(o => !o.steps.includes('msk'));
+    const pool = cfg.answer === 'single' ? one
+      : cfg.answer === 'flip' ? two.filter(o => o.steps.includes('not'))
+      : cfg.answer === 'mask' ? allCombos.filter(o => o.steps.includes('msk'))
+      : two;
     const fresh = pool.filter(o => !used.has(o.id));
     const answer = shuffle(fresh.length ? fresh : pool, rand)[0];
     used.add(answer.id);
 
-    /* Decoys that share a step with the answer come first, so they are tempting. */
+    /* Plausible decoys first: they share a step with the intended answer. */
     const near = list => {
       const l = shuffle(list.filter(o => o.id !== answer.id), rand), kin = o => o.steps.some(s => answer.steps.includes(s));
       return [...l.filter(kin), ...l.filter(o => !kin(o))];
@@ -90,11 +100,7 @@
     const options = shuffle([answer, ...near(two).slice(0, cfg.decoyCombos), ...near(one).slice(0, 3 - cfg.decoyCombos)], rand);
     const decoys = options.filter(o => o !== answer);
 
-    /*
-     * Build traces from the finite signal space instead of hoping random samples
-     * produce a useful set. The first trace must leave at least one decoy plausible;
-     * the remaining traces must collectively eliminate every decoy.
-     */
+    /* Candidate probes are non-uniform signals. A probe reports the real output. */
     const candidates = [];
     for (let mask = 1; mask < (1 << n) - 1; mask++) {
       const input = Array.from({ length: n }, (_, i) => (mask >> (n - 1 - i)) & 1);
@@ -103,29 +109,58 @@
     }
     const tracePool = shuffle(candidates, rand).sort((a, b) => b.fits.length - a.fits.length);
     let selected = null;
-    for (const first of tracePool.filter(candidate => candidate.fits.length > 0)) {
-      const rows = [first], usedInputs = new Set([first.input.join('')]);
-      const remaining = new Set(first.fits);
-      while (remaining.size && rows.length < cfg.rows) {
-        const next = tracePool
+
+    if (cfg.minProbes > 0) {
+      /*
+       * Advanced levels show only clues that narrow the field but never solve it.
+       * The remaining plausible decoy(s) make at least one real probe necessary.
+       */
+      const rows = [], usedInputs = new Set();
+      let remaining = new Set(decoys);
+      while (rows.length < cfg.rows) {
+        const choices = tracePool
           .filter(candidate => !usedInputs.has(candidate.input.join('')))
-          .map(candidate => ({ candidate, eliminates: [...remaining].filter(decoy => !candidate.fits.includes(decoy)).length }))
-          .sort((a, b) => b.eliminates - a.eliminates)[0];
-        if (!next || next.eliminates === 0) break;
-        rows.push(next.candidate);
-        usedInputs.add(next.candidate.input.join(''));
-        for (const decoy of [...remaining]) if (!next.candidate.fits.includes(decoy)) remaining.delete(decoy);
-      }
-      if (remaining.size) continue;
-      for (const candidate of tracePool) {
-        if (rows.length >= cfg.rows) break;
-        const key = candidate.input.join('');
-        if (!usedInputs.has(key)) { rows.push(candidate); usedInputs.add(key); }
+          .map(candidate => ({ candidate, stillFits: [...remaining].filter(decoy => candidate.fits.includes(decoy)) }))
+          .filter(choice => choice.stillFits.length > 0)
+          .sort((a, b) => a.stillFits.length - b.stillFits.length);
+        if (!choices.length) break;
+        const bestCount = choices[0].stillFits.length;
+        const best = choices.filter(choice => choice.stillFits.length === bestCount);
+        const choice = best[Math.floor(rand() * best.length)];
+        rows.push(choice.candidate);
+        usedInputs.add(choice.candidate.input.join(''));
+        remaining = new Set(choice.stillFits);
       }
       selected = rows;
-      break;
+    } else {
+      /*
+       * Beginner levels show enough traces to prove one answer. The first clue
+       * still keeps a decoy plausible, teaching players to compare examples.
+       */
+      for (const first of tracePool.filter(candidate => candidate.fits.length > 0)) {
+        const rows = [first], usedInputs = new Set([first.input.join('')]);
+        const remaining = new Set(first.fits);
+        while (remaining.size && rows.length < cfg.rows) {
+          const next = tracePool
+            .filter(candidate => !usedInputs.has(candidate.input.join('')))
+            .map(candidate => ({ candidate, eliminates: [...remaining].filter(decoy => !candidate.fits.includes(decoy)).length }))
+            .sort((a, b) => b.eliminates - a.eliminates)[0];
+          if (!next || next.eliminates === 0) break;
+          rows.push(next.candidate);
+          usedInputs.add(next.candidate.input.join(''));
+          for (const decoy of [...remaining]) if (!next.candidate.fits.includes(decoy)) remaining.delete(decoy);
+        }
+        if (remaining.size) continue;
+        for (const candidate of tracePool) {
+          if (rows.length >= cfg.rows) break;
+          const key = candidate.input.join('');
+          if (!usedInputs.has(key)) { rows.push(candidate); usedInputs.add(key); }
+        }
+        selected = rows;
+        break;
+      }
     }
-    if (!selected || selected.length !== cfg.rows) throw new Error(`Could not construct an unambiguous trace set for level ${level}`);
+    if (!selected || !selected.length) throw new Error('Could not construct traces for level ' + level);
     return { level, ...cfg, options, answer, traces: selected.map(({ input, output }) => ({ input, output })) };
   }
 
@@ -151,7 +186,7 @@
     const y = now.getUTCFullYear(), m = now.getUTCMonth(), d = now.getUTCDate();
     const p = x => String(x).padStart(2, '0');
     return {
-      key: `${y}-${p(m + 1)}-${p(d)}`,
+      key: y + '-' + p(m + 1) + '-' + p(d),
       number: Math.max(1, Math.floor((Date.UTC(y, m, d) - FIRST_DAY) / 864e5) + 1),
     };
   }
