@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 require('../js/engine.js');
 const PT = globalThis.PT;
 
-test('the six primitive transformations are bijections for every supported signal size', () => {
-  assert.equal(Object.keys(PT.PRIMS).length, 6);
+test('all seven primitive transformations preserve unique bit destinations', () => {
+  assert.equal(Object.keys(PT.PRIMS).length, 7);
   for (const n of [4, 6, 8]) {
     for (const [id, primitive] of Object.entries(PT.PRIMS)) {
       const destinations = Array.from({ length: n }, (_, i) => primitive.map(i, n));
@@ -17,6 +17,12 @@ test('the six primitive transformations are bijections for every supported signa
 test('swap-halves exchanges the first and second half of a signal', () => {
   assert.deepEqual(PT.apply(['half'], [1, 0, 0, 1]), [0, 1, 1, 0]);
   assert.deepEqual(PT.apply(['half'], [1, 0, 1, 1, 0, 0]), [1, 0, 0, 1, 0, 1]);
+});
+
+test('XOR mask flips alternating positions without moving bits', () => {
+  assert.deepEqual(PT.apply(['msk'], [1, 0, 0, 1]), [0, 0, 1, 1]);
+  assert.deepEqual(PT.apply(['msk'], [0, 1, 1, 0, 0, 1]), [1, 1, 0, 0, 1, 1]);
+  assert.deepEqual(PT.apply(['rev', 'msk'], [1, 0, 0, 0]), [1, 1, 0, 0]);
 });
 
 test('daily challenge key and number are deterministic and timezone independent', () => {
@@ -32,21 +38,42 @@ test('daily puzzle rounds are reproducible from the same seed', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
 });
 
-test('generated rounds contain five four-choice puzzles with one provably correct patch', () => {
-  const seeds = ['daily 2026-12-31', 'smoke-a', 'smoke-b', ...Array.from({ length: 10 }, (_, i) => `stress-${i}`)];
+test('rounds have four distinct patches and every puzzle becomes uniquely solvable', () => {
+  const seeds = [
+    'daily 2026-12-31', 'smoke-a', 'smoke-b',
+    ...Array.from({ length: 100 }, (_, i) => `stress-${i}`)
+  ];
   for (const seed of seeds) {
     const round = PT.makeRound(seed);
     assert.equal(round.length, 5);
     for (const puzzle of round) {
-      assert.equal(puzzle.options.length, 4, `${seed}: level ${puzzle.level} should have four choices`);
+      assert.equal(puzzle.options.length, 4, `${seed}: level ${puzzle.level} has four options`);
       const signatures = puzzle.options.map(option => PT.signature(option.steps, puzzle.bits));
-      assert.equal(new Set(signatures).size, 4, `${seed}: level ${puzzle.level} should not repeat choices`);
+      assert.equal(new Set(signatures).size, 4, `${seed}: level ${puzzle.level} options are distinct`);
       assert.ok(puzzle.traces.every(trace => PT.same(PT.apply(puzzle.answer.steps, trace.input), trace.output)));
-      const validOptions = puzzle.options.filter(option => puzzle.traces.every(trace => PT.same(PT.apply(option.steps, trace.input), trace.output)));
-      assert.equal(validOptions.length, 1, `${seed}: level ${puzzle.level} should have exactly one valid answer`);
-      assert.equal(validOptions[0].id, puzzle.answer.id);
-      const firstTraceFits = puzzle.options.filter(option => PT.same(PT.apply(option.steps, puzzle.traces[0].input), puzzle.traces[0].output));
-      assert.ok(firstTraceFits.length > 1, `${seed}: level ${puzzle.level} first trace should leave a plausible decoy`);
+
+      const fits = evidence => puzzle.options.filter(option =>
+        evidence.every(trace => PT.same(PT.apply(option.steps, trace.input), trace.output))
+      );
+      const initiallyValid = fits(puzzle.traces);
+      assert.ok(initiallyValid.some(option => option.id === puzzle.answer.id));
+      if (puzzle.level <= 2) {
+        assert.equal(initiallyValid.length, 1, `${seed}: beginner level ${puzzle.level} should be solvable from the visible clues`);
+        assert.equal(puzzle.probePlan.length, 0);
+      } else {
+        assert.ok(initiallyValid.length > 1, `${seed}: advanced level ${puzzle.level} should require investigation`);
+        assert.ok(puzzle.probePlan.length >= 1 && puzzle.probePlan.length <= 3);
+        assert.equal(puzzle.minProbes, puzzle.probePlan.length);
+        const evidence = [...puzzle.traces];
+        for (const input of puzzle.probePlan) {
+          evidence.push({ input, output: PT.apply(puzzle.answer.steps, input) });
+          const remaining = fits(evidence);
+          assert.ok(remaining.some(option => option.id === puzzle.answer.id));
+        }
+        const finalOptions = fits(evidence);
+        assert.equal(finalOptions.length, 1, `${seed}: level ${puzzle.level} should be uniquely solvable after its planned probes`);
+        assert.equal(finalOptions[0].id, puzzle.answer.id);
+      }
     }
   }
 });
