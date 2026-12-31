@@ -1,5 +1,5 @@
 /* Offline support. Network-first while online, cached app shell as the fallback. */
-const CACHE = 'patch-trace-v3';
+const CACHE = 'patch-trace-v4';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/engine.js', 'js/sound.js', 'js/art.js', 'js/app.js', 'fonts/tektur.woff2', 'fonts/instrument-sans.woff2'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));

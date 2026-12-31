@@ -82,6 +82,15 @@ test('rounds have four distinct patches and every puzzle becomes uniquely solvab
   }
 });
 
+test('the first system only offers single transformations', () => {
+  for (let i = 0; i < 500; i++) {
+    const seed = `first-${i}`;
+    for (const puzzle of [PT.makeRound(seed)[0], ...PT.makeRound(seed, 1)]) {
+      assert.ok(puzzle.options.every(option => option.steps.length === 1), `${seed}: level 1 must not offer combined patches`);
+    }
+  }
+});
+
 test('scoring applies difficulty, time, streak and costs with a floor', () => {
   const quick = PT.score({ level: 5, secondsLeft: 10, wrong: 0, hints: 0, streak: 3 });
   assert.equal(quick.base, 350);

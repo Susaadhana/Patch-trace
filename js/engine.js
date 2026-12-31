@@ -101,7 +101,9 @@
     for (let mask = 1; mask < (1 << n) - 1; mask++) {
       signalSpace.push(Array.from({ length: n }, (_, i) => (mask >> (n - 1 - i)) & 1));
     }
-    const allOptions = [...two, ...one].filter((option, index, list) =>
+    /* The first system only offers single moves, so new players never meet a
+       combined patch before they have solved a simple one. */
+    const allOptions = (level === 1 ? one : [...two, ...one]).filter((option, index, list) =>
       list.findIndex(other => signature(other.steps, n) === signature(option.steps, n)) === index
     );
     const plausible = allOptions.filter(option => option.id !== answer.id &&

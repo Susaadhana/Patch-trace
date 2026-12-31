@@ -1,5 +1,12 @@
 # Changelog
 
+## Pre-submission polish
+
+- A suggested probe now costs one hint instead of being free.
+- The first system only offers single transformations.
+- Patch descriptions are shown on phones and short laptop screens, with a more compact phone layout.
+- Added a preview image for shared links.
+
 ## Challenge build
 
 - Applied the supplied neon-laboratory visual design across home, gameplay, practice, leaderboard, help, and results screens.
