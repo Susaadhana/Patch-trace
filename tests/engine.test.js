@@ -1,6 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+global.window = global;
 require('../js/engine.js');
+require('../js/art.js');
 const PT = globalThis.PT;
 
 test('all seven primitive transformations preserve unique bit destinations', () => {
@@ -86,4 +90,27 @@ test('scoring applies difficulty, time, streak and costs with a floor', () => {
   assert.equal(quick.total, 420);
   const penalized = PT.score({ level: 1, secondsLeft: 0, wrong: 3, hints: 3, streak: 0 });
   assert.equal(penalized.total, PT.RULES.minimum);
+});
+
+test('XOR wire diagrams mark exactly the lanes whose values are flipped', () => {
+  const xorSvg = global.Art.wires(['msk'], 4, 120, 64, 5);
+  const flipSvg = global.Art.wires(['not'], 4, 120, 64, 5);
+  assert.equal((xorSvg.match(/<circle\\b/g) || []).length, 2);
+  assert.equal((flipSvg.match(/<circle\\b/g) || []).length, 4);
+});
+
+test('offline cache clones the response before opening the asynchronous cache', () => {
+  const worker = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+  const cloneAt = worker.indexOf('const copy = response.clone();');
+  const openAt = worker.indexOf('caches.open(CACHE).then(cache => cache.put(event.request, copy))');
+  assert.ok(cloneAt >= 0 && openAt > cloneAt, 'clone must happen before the asynchronous caches.open call');
+});
+
+test('UI copy describes seven transformations and the XOR practice level accurately', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  assert.match(html, /The seven transformations/);
+  assert.match(app, /An XOR mask combined with another rule, 8 bits/);
+  assert.match(app, /function useSuggestedProbe\\(/);
+  assert.match(app, /suggest: useSuggestedProbe/);
 });
