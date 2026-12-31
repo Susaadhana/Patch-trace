@@ -321,7 +321,7 @@ function suggestedProbe() {
     const eliminated = viable.filter(option => !PT.same(PT.apply(option.steps, input), target)).length;
     if (eliminated > bestEliminated) { best = input; bestEliminated = eliminated; }
   }
-  return best ? { input: best, eliminated: bestEliminated } : null;
+  return best && bestEliminated > 0 ? { input: best, eliminated: bestEliminated } : null;
 }
 function drawProbe() {
   const b = $('probe'), suggest = $('suggest-probe');
