@@ -13,9 +13,12 @@ const KEY = 'patchtrace.v1';
 const store = { name: '', sound: true, best: 0, runs: [], tutorialSeen: false };
 try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 if (!Array.isArray(store.runs)) store.runs = [];
+if (!Array.isArray(store.dailyAttempts)) store.dailyAttempts = [];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
 const me = () => store.name || 'Player 1';
-const dailyRun = () => store.runs.find(r => r.mode === 'daily' && r.day === PT.daily().key && r.name === me());
+const dailyRun = () => store.runs.find(r => r.mode === 'daily' && r.day === PT.daily().key);
+const hasDailyAttempt = day => store.dailyAttempts.includes(day) ||
+  store.runs.some(r => r.mode === 'daily' && r.day === day);
 const rank = (a, b) => b.score - a.score || b.acc - a.acc || a.time - b.time;
 
 /* ---------- Particles ---------- */
@@ -132,7 +135,20 @@ function go() {
   show(MENU[name] ? name : 'home');
 }
 addEventListener('hashchange', go);
-const goHash = name => location.hash === '#' + name ? go() : location.hash = name;
+const goHash = name => {
+  if (location.hash === '#' + name) {
+    if (MENU[name]) show(name);
+    else go();
+  } else location.hash = name;
+};
+/* Same-hash links do not fire hashchange. Make results navigation work even
+   when a round was launched from the destination page. */
+document.addEventListener('click', e => {
+  const link = e.target.closest('a[href^="#"]');
+  if (!link || link.hash !== location.hash) return;
+  const target = link.hash.slice(1);
+  if (MENU[target]) { e.preventDefault(); show(target); }
+});
 
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
 function drawSound() {
@@ -144,7 +160,7 @@ const bitBtn = (b, i, extra = '') => `<button class="bit ${b ? 'one' : ''}" data
 
 /* ---------- Practice, leaderboard, how to play ---------- */
 function renderPractice() {
-  const about = ['One transformation, 4 bits', 'One transformation, 6 bits', 'One transformation, with combined decoys', 'A combination that includes a flip', 'Any two transformations, 8 bits'];
+  const about = ['One transformation, 4 bits', 'One transformation, 6 bits', 'One transformation, with combined decoys', 'A combination that includes a flip', 'An XOR mask combined with another rule, 8 bits'];
   $('levels').innerHTML = LEVELS.map((l, i) => `<button class="lvl" data-level="${i + 1}">${Art.bug(i)}<b>${l.system}</b><small>${about[i]}</small><em>Practice level ${i + 1}</em></button>`).join('');
 }
 $('levels').addEventListener('click', e => { const b = e.target.closest('.lvl'); if (b) launchRound('practice', +b.dataset.level); });
@@ -247,7 +263,14 @@ function launchRound(mode, level = 0) {
 function startRound(mode, level = 0) {
   const d = PT.daily();
   const seed = mode === 'daily' ? 'daily ' + d.key : 'r' + Math.random() + Date.now();
-  round = { mode, level, day: d, puzzles: PT.makeRound(seed, level), i: 0, score: 0, streak: 0, best: 0, runs: 0, time: 0, log: [], ranked: mode === 'play' || (mode === 'daily' && !dailyRun()) };
+  const alreadyAttempted = mode === 'daily' && hasDailyAttempt(d.key);
+  const ranked = mode === 'play' || (mode === 'daily' && !alreadyAttempted);
+  round = { mode, level, day: d, puzzles: PT.makeRound(seed, level), i: 0, score: 0, streak: 0, best: 0, runs: 0, time: 0, log: [], ranked };
+  if (mode === 'daily' && !alreadyAttempted) {
+    store.dailyAttempts.push(d.key);
+    store.dailyAttempts = [...new Set(store.dailyAttempts)].slice(-60);
+    save();
+  }
   if ($('menu').open) $('menu').close();
   Sound.start(); show('play'); $('score').textContent = 0;
   if (mode === 'daily' && !round.ranked) toast('Replay: your first run today is the one that ranks');
@@ -267,7 +290,7 @@ async function loadTrace() {
   $('rows').style.setProperty('--n', n); $('rig').style.setProperty('--n', n); $('rows').className = 'rows' + (n < 6 ? ' short' : '');
   $('rows').innerHTML = '<div class="skel"></div>'.repeat(p.rows);
   const bugI = p.level - 1; $('box').className = 'box'; $('bug').innerHTML = Art.bug(bugI); $('pulses').innerHTML = '';
-  $('cards').innerHTML = p.options.map((o, i) => `<button class="card" role="radio" aria-checked="false" data-c="${i}"><kbd>${i + 1}</kbd>${Art.icon(o.steps)}<b>${o.name}</b><small>${o.desc}</small></button>`).join('');
+  $('cards').innerHTML = p.options.map((o, i) => `<button class="card" role="radio" aria-checked="false" data-c="${i}" data-steps="${o.steps.join(',')}"><kbd>${i + 1}</kbd>${Art.icon(o.steps)}<b>${o.name}</b><small>${o.desc}</small></button>`).join('');
   drawWires([]); setInput(p.traces[0].input, null);
   $('bin').querySelectorAll('button').forEach(b => b.disabled = true);
   say(`<b>Connecting to the ${p.system.toLowerCase()}</b><span>${p.glitch} is somewhere in there.</span>`); drawActs(); scrollTo(0, 0);
@@ -296,7 +319,7 @@ function drawRows(marks = {}) {
   const short = P.n < 6 && innerWidth <= 640;
   $('rows').innerHTML = evidence().map((t, i) => {
     const pr = i >= P.traces.length, tag = pr ? 'Probe' : `Trace ${i + 1}`;
-    return `<button class="row ${pr ? 'probe' : ''} ${i === P.on ? 'on' : ''} ${marks[i] || ''}" data-r="${i}" aria-label="${tag}: input ${t.input.join('')}, output ${t.output.join('')}"><div>${short ? 'In' : 'Input'}${cells(t.input)}</div><div class="o">${short ? 'Out' : 'Output'}${cells(t.output)}</div></button>`;
+    return `<button class="row ${pr ? 'probe' : ''} ${i === P.on ? 'on' : ''} ${marks[i] || ''}" data-r="${i}" data-input="${t.input.join('')}" data-output="${t.output.join('')}" aria-label="${tag}: input ${t.input.join('')}, output ${t.output.join('')}"><div>${short ? 'In' : 'Input'}${cells(t.input)}</div><div class="o">${short ? 'Out' : 'Output'}${cells(t.output)}</div></button>`;
   }).join('') + (P.log.length || P.phase === 'done' ? '' : '<p class="slot">Results from your probes are pinned here, next to the traces.</p>');
 }
 function setInput(input, output, cls) {
@@ -322,6 +345,20 @@ function suggestedProbe() {
     if (eliminated > bestEliminated) { best = input; bestEliminated = eliminated; }
   }
   return best && bestEliminated > 0 ? { input: best, eliminated: bestEliminated } : null;
+}
+function useSuggestedProbe() {
+  if (!P || P.phase !== 'solve') return;
+  const suggestion = suggestedProbe();
+  if (!suggestion) {
+    toast('No useful fresh signal is available');
+    return;
+  }
+  P.on = -1;
+  setInput(suggestion.input, null);
+  drawRows();
+  $('benchnote').textContent = `Suggested signal should eliminate ${suggestion.eliminated} remaining patch${suggestion.eliminated === 1 ? '' : 'es'}.`;
+  Sound.tap();
+  $('probe').focus({ preventScroll: true });
 }
 function drawProbe() {
   const b = $('probe'), suggest = $('suggest-probe');
@@ -389,11 +426,12 @@ function say(html, cls = '') { const s = $('say'); s.className = 'say'; void s.o
 function drawActs() {
   if (P.phase === 'done') { $('acts').innerHTML = `<button class="key wide lime" data-act="next">${round.i < 4 ? 'NEXT TRACE' : 'SEE RESULTS'}</button>`; return; }
   const live = P.phase === 'solve', left = RULES.hints - P.hints;
-  const ready = canRunPatch(P.sel);
-  $('acts').innerHTML = `<button class="key ghost" data-act="hint" ${live && left ? '' : 'disabled'}>REQUEST HINT (${left})</button><button class="key" data-act="run" ${live && ready ? '' : 'disabled'}>RUN DIAGNOSTIC</button>`;
-  if (live && P.minProbes > 0 && !ready) {
+  $('acts').innerHTML = `<button class="key ghost" data-act="hint" ${live && left ? '' : 'disabled'}>REQUEST HINT (${left})</button><button class="key" data-act="run" ${live && P.sel >= 0 ? '' : 'disabled'}>RUN DIAGNOSTIC</button>`;
+  if (live && P.minProbes > 0) {
     const viable = compatibleOptions().length;
-    $('benchnote').textContent = `${viable} patches still fit. Probe a new input to narrow the possibilities.`;
+    $('benchnote').textContent = viable === 1
+      ? 'One patch fits the evidence. Select it and run the diagnostic.'
+      : `${viable} patches still fit. Probe a new input to narrow the possibilities.`;
   }
 }
 function choose(i) {
@@ -407,34 +445,46 @@ const triesLeft = () => RULES.tries - P.wrong;
 
 async function run() {
   const p = P; if (p.phase !== 'solve' || p.sel < 0) return;
-  if (!canRunPatch(p.sel)) {
-    const viable = compatibleOptions().length;
-    say(`<b>More investigation needed</b><span>${viable > 1 ? viable + ' patches still explain the evidence. Change the input and send another probe.' : 'Complete the required probes before running this patch.'}</span>`, 'tip');
-    drawActs();
-    return;
-  }
   p.phase = 'run'; round.runs++; drawActs(); drawProbe();
   const opt = p.options[p.sel], marks = {};
   document.querySelectorAll('.card').forEach(c => c.disabled = true);
   if (innerWidth <= 640) $('rig').scrollIntoView({ block: 'center', behavior: still.matches ? 'auto' : 'smooth' });
-  say(`<b>Running ${opt.name}</b><span>Testing it against every trace.</span>`, 'tip');
-  for (let i = 0; i < p.traces.length; i++) {
-    const t = p.traces[i], got = PT.apply(opt.steps, t.input);
-    p.on = i; setInput(t.input, null); drawRows(marks); $('benchnote').textContent = `Testing trace ${i + 1}`;
+  say(`<b>Running ${opt.name}</b><span>Testing it against every known trace.</span>`, 'tip');
+  const known = evidence();
+  for (let i = 0; i < known.length; i++) {
+    const t = known[i], got = PT.apply(opt.steps, t.input);
+    const label = i < p.traces.length ? `Trace ${i + 1}` : `Probe ${i - p.traces.length + 1}`;
+    p.on = i; setInput(t.input, null); drawRows(marks); $('benchnote').textContent = `Testing ${label.toLowerCase()}`;
     await flow(t.input, opt.steps, 520, '#a68bff'); if (!alive(p)) return;
     const good = PT.same(got, t.output);
     marks[i] = good ? 'pass' : 'fail'; setOut(got, k => got[k] === t.output[k] ? 'ok' : 'bad'); drawRows(marks);
-    if (!good) return miss(opt, t, got, i, marks);
+    if (!good) return miss(opt, t, got, i, marks, label);
     Sound.ok(i); await wait(300); if (!alive(p)) return;
+  }
+  const remaining = compatibleOptions();
+  if (remaining.length > 1) {
+    p.phase = 'solve';
+    document.querySelectorAll('.card').forEach((c, k) => { c.disabled = p.out.has(k); });
+    $('box').className = 'box'; drawWires([]);
+    say(`<b>This patch fits so far</b><span>${remaining.length} patches still explain the evidence. Send another probe to distinguish them.</span>`, 'tip');
+    drawActs(); drawProbe();
+    return;
+  }
+  if (remaining.length !== 1 || remaining[0] !== opt) {
+    p.phase = 'solve';
+    document.querySelectorAll('.card').forEach((c, k) => { c.disabled = p.out.has(k); });
+    say('<b>Not enough evidence yet</b><span>Send another probe before making the final repair.</span>', 'tip');
+    drawActs(); drawProbe();
+    return;
   }
   solve(opt);
 }
-async function miss(opt, t, got, i, marks) {
+async function miss(opt, t, got, i, marks, label = `Trace ${i + 1}`) {
   const p = P; Sound.wrong(); p.wrong++; p.out.add(p.sel); p.sel = -1; round.streak = 0;
   $('streak').textContent = 0; $('strk').classList.remove('hot');
   $('box').classList.add('laugh');
   if (!triesLeft()) { await wait(900); if (alive(p)) lose('Out of tries'); return; }
-  say(`<b>Not this one, but useful</b><span>${opt.name} turns ${t.input.join('')} into ${got.join('')}. Trace ${i + 1} came out as ${t.output.join('')}. ${triesLeft()} ${triesLeft() === 1 ? 'try' : 'tries'} left.</span>`, 'bad');
+  say(`<b>Not this one, but useful</b><span>${opt.name} turns ${t.input.join('')} into ${got.join('')}. ${label} came out as ${t.output.join('')}. ${triesLeft()} ${triesLeft() === 1 ? 'try' : 'tries'} left.</span>`, 'bad');
   await wait(1100); if (!alive(p)) return;
   document.querySelectorAll('.card').forEach((c, k) => { c.disabled = p.out.has(k); c.setAttribute('aria-checked', false); });
   $('box').className = 'box'; drawWires([]); p.phase = 'solve'; pickRow(i); drawRows({ [i]: 'fail' }); drawActs();
@@ -476,7 +526,12 @@ function hint() {
   const p = P; if (p.phase !== 'solve' || p.hints >= RULES.hints) return;
   p.hints++; Sound.hint(); drawActs();
   const r = PT.route(p.steps, p.n), cost = `<span>Costs ${RULES.hintCost} points if you solve it.</span>`;
-  if (p.hints === 1) say(`<b>${r[0].inv ? 'Values are being flipped' : 'No value is changed, only moved'}</b><span>${r[0].inv ? 'Every 0 turns into a 1 and back.' : 'Each output has as many 1s as its input.'} ${RULES.hintCost} points spent.</span>`, 'tip');
+  if (p.hints === 1) {
+    const flipsValues = p.steps.some(step => PT.PRIMS[step].inv || PT.PRIMS[step].flip);
+    say(flipsValues
+      ? `<b>Some bit values are flipped</b><span>Compare the 0s and 1s as well as their positions. ${RULES.hintCost} points spent.</span>`
+      : `<b>No bit values are flipped</b><span>The module only moves positions. Each output keeps the same number of 1s. ${RULES.hintCost} points spent.</span>`, 'tip');
+  }
   else if (p.hints === 2) {
     say(`<b>The first input bit lands in position ${r[0].at + 1}</b>${cost}`, 'tip');
     $('bin').children[0].classList.add('mark'); $('bout').children[r[0].at].classList.add('mark');
