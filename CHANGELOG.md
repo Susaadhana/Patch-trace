@@ -3,8 +3,12 @@
 ## Challenge build
 
 - Applied the supplied neon-laboratory visual design across home, gameplay, practice, leaderboard, help, and results screens.
-- Added the sixth primitive rule: **Swap halves**.
-- Reworked trace construction to use the finite signal space. The first example intentionally remains ambiguous, while the complete set leaves exactly one valid patch.
+- Added a seventh logic rule: an alternating **XOR mask** introduced in the final system.
+- Reworked later levels so the displayed traces stay ambiguous until players run informative probes.
+- Added deterministic probe guidance, rejected uninformative probes without spending a probe, and required a unique evidence-backed patch before diagnostics can run.
+- Added a short first-play interactive tutorial with a 20-second timer and a skip option.
+- Added shareable daily/round result text with a compact colored score grid.
+- Reduced the number of visible starting traces in later levels to make mobile investigation less scroll-heavy.
 - Standardized Daily Glitch seeds on UTC so the same date produces the same daily round across time zones.
-- Added accessible pressed states for editable signal bits and clarified that leaderboard aliases are not real names.
+- Expanded logic tests to cover all seven transformations, XOR behavior, daily reproducibility, distinct choices, and probe-based unique solvability across many seeds.
 - Added local-only leaderboard/privacy notes, font-license notices, logic tests, and GitHub Pages deployment automation.
