@@ -330,7 +330,7 @@ function drawProbe() {
   b.textContent = P.phase === 'done' ? 'Module repaired' : !P.probes ? 'No probes left' : P.known ? `Change a bit to probe (${left})` : `SEND PROBE (${left})`;
   if (P.phase === 'done' && !P.ok) b.textContent = 'Module revealed';
   if (suggest) {
-    const idea = P.phase === 'solve' && !P.known && P.probes ? suggestedProbe() : null;
+    const idea = P.phase === 'solve' && P.probes ? suggestedProbe() : null;
     suggest.hidden = !idea;
     suggest.disabled = !idea;
     suggest.textContent = idea ? `USE SUGGESTED INPUT · ${idea.input.join('')}` : 'USE SUGGESTED INPUT';
