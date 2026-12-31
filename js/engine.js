@@ -203,14 +203,12 @@
     if (cfg.minProbes > 0 && !probePlan.length) {
       throw new Error('Could not create an informative probe for level ' + level);
     }
-    /* Make the challenge require its advertised number of deliberate probes. */
-    if (probePlan.length < cfg.minProbes) {
-      for (let mask = 1; mask < (1 << n) - 1 && probePlan.length < cfg.minProbes; mask++) {
-        const input = Array.from({ length: n }, (_, i) => (mask >> (n - 1 - i)) & 1);
-        if (!probePlan.some(existing => same(existing, input))) probePlan.push(input);
-      }
+    if (cfg.minProbes > 0 && !probePlan.length) {
+      throw new Error('Could not find an informative probe sequence for level ' + level);
     }
-    const minProbes = cfg.minProbes > 0 ? Math.max(cfg.minProbes, probePlan.length) : 0;
+    /* The minimum is the number of real, information-bearing probes needed
+       to remove every remaining decoy, never a padded or redundant count. */
+    const minProbes = cfg.minProbes > 0 ? probePlan.length : 0;
     return { level, ...cfg, minProbes, options, answer, traces, probePlan };
   }
 
