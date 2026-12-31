@@ -95,8 +95,8 @@ test('scoring applies difficulty, time, streak and costs with a floor', () => {
 test('XOR wire diagrams mark exactly the lanes whose values are flipped', () => {
   const xorSvg = global.Art.wires(['msk'], 4, 120, 64, 5);
   const flipSvg = global.Art.wires(['not'], 4, 120, 64, 5);
-  assert.equal((xorSvg.match(/<circle\\b/g) || []).length, 2);
-  assert.equal((flipSvg.match(/<circle\\b/g) || []).length, 4);
+  assert.equal(xorSvg.split('<circle').length - 1, 2);
+  assert.equal(flipSvg.split('<circle').length - 1, 4);
 });
 
 test('offline cache clones the response before opening the asynchronous cache', () => {
@@ -111,6 +111,6 @@ test('UI copy describes seven transformations and the XOR practice level accurat
   const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
   assert.match(html, /The seven transformations/);
   assert.match(app, /An XOR mask combined with another rule, 8 bits/);
-  assert.match(app, /function useSuggestedProbe\\(/);
+  assert.ok(app.includes('function useSuggestedProbe('));
   assert.match(app, /suggest: useSuggestedProbe/);
 });
