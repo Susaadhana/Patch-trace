@@ -90,9 +90,13 @@ test('browser boots, completes a five-puzzle round, retries, shares, and navigat
     return { rows, options: fits, valid: fits.filter(option => option.valid) };
   });
 
-  const selectAndRun = async option => {
+  const selectAndRun = async (option, level) => {
     const card = page.locator('#cards .card').nth(option.index);
-    assert.equal(await card.isDisabled(), false, 'the chosen answer must still be available');
+    const isDisabled = await card.isDisabled();
+    const states = await page.locator('#cards .card').evaluateAll(cards =>
+      cards.map((element, index) => ({ index, name: element.innerText, disabled: element.disabled, steps: element.dataset.steps }))
+    );
+    assert.equal(isDisabled, false, `level ${level}, option ${option.index} should be available; cards=${JSON.stringify(states)}`);
     await card.click();
     const runButton = page.locator('#acts [data-act="run"]');
     assert.equal(await runButton.isEnabled(), true, 'RUN DIAGNOSTIC should be enabled for any selected patch');
@@ -107,8 +111,11 @@ test('browser boots, completes a five-puzzle round, retries, shares, and navigat
       assert.equal(state.valid.length, 1, 'the first puzzle should have one solution');
       const wrong = state.options.find(option => !option.valid);
       assert.ok(wrong, 'there should be an incorrect patch to test');
-      await selectAndRun(wrong);
-      await page.waitForFunction(() => document.querySelector('.say.bad')?.textContent.includes('Not this one'));
+      await selectAndRun(wrong, level);
+      await page.waitForFunction(() =>
+        document.querySelector('.say.bad')?.textContent.includes('Not this one') &&
+        [...document.querySelectorAll('#cards .card')].some(card => !card.disabled)
+      );
       state = await inspectOptions();
       assert.equal(state.valid.length, 1, 'wrong answer feedback must preserve the puzzle');
     }
@@ -128,7 +135,7 @@ test('browser boots, completes a five-puzzle round, retries, shares, and navigat
     }
 
     assert.equal(state.valid.length, 1, `level ${level} must become uniquely solvable from its evidence`);
-    await selectAndRun(state.valid[0]);
+    await selectAndRun(state.valid[0], level);
     await page.waitForFunction(() => !!document.querySelector('#acts [data-act="next"]'));
     await page.locator('#acts [data-act="next"]').click();
   }
