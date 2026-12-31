@@ -215,7 +215,7 @@ th:nth-child(2),td:nth-child(2){text-align:left}th:first-child,td:first-child{te
 /* How to play */
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:24px}.steps h3{margin-bottom:8px;font-size:20px}.steps p,.two p,.two ul{color:var(--soft)}
 .demo{max-width:380px;margin:18px 0}
-.ops{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.ops{display:grid;grid-template-columns:repeat(7,1fr);gap:12px}
 .combo-note{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;margin:14px 0 28px;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:#141c55b8;color:var(--soft)}.combo-note b{color:var(--violet);font-size:15px}.combo-note span{font-size:14px}
 .op{background:var(--panel);border-radius:14px;padding:16px 14px;display:flex;flex-direction:column;gap:8px}.op b{font-size:17px;line-height:1.15}.op small{font-size:14px;color:var(--soft);line-height:1.35}.op .res{font:700 22px var(--show);color:var(--violet);letter-spacing:.28em;margin-right:-.28em;text-align:center}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px 48px}.two .mid{margin-bottom:10px}.two ul{margin:0;padding-left:20px}
