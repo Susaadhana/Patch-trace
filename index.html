@@ -35,7 +35,8 @@
   <div class="hero">
     <div class="pitch">
       <h1>THINK YOU CAN<br>FIX THE GLITCH?</h1>
-      <p class="sub">Five broken systems. Five mysterious traces. One sharp mind.</p>
+      <p class="sub">Follow the bits. Probe the unknown. Find the one patch that explains every trace.</p>
+      <p class="tagline-intro">Spot how binary signals move and change. No coding experience needed.</p>
       <div class="cta">
         <button class="key big" id="play" data-act="play">PLAY NOW</button>
         <button class="key ghost" data-act="daily">DAILY CHALLENGE</button>
@@ -155,6 +156,26 @@
   <button class="key ghost" data-act="restart">Restart round</button>
   <button class="key ghost" data-act="quit">Quit to home</button>
 </dialog>
+
+<dialog id="warmup" class="warmup" aria-labelledby="warm-title">
+  <div class="warm-top"><span class="eyebrow">FIRST BOOT · 20 SECOND TUTORIAL</span><b id="warm-clock">00:20</b></div>
+  <h2 id="warm-title">Your first signal is corrupted.</h2>
+  <p class="warm-copy">The input <strong>1000</strong> became <strong>0111</strong>. Choose the operation that explains the change.</p>
+  <div class="warm-signal" aria-label="Input 1000 becomes output 0111">
+    <div><span>INPUT</span><b>1 0 0 0</b></div><i aria-hidden="true">→</i><div><span>OUTPUT</span><b>0 1 1 1</b></div>
+  </div>
+  <div class="warm-options">
+    <button type="button" data-warm-step="rev"><span>↔</span><b>Reverse</b><small>Read it back to front</small></button>
+    <button type="button" data-warm-step="swp"><span>⇄</span><b>Swap pairs</b><small>Trade neighboring bits</small></button>
+    <button type="button" data-warm-step="not"><span>◐</span><b>Flip bits</b><small>Turn every 1 into 0 and 0 into 1</small></button>
+  </div>
+  <p id="warm-feedback" role="status" aria-live="polite">Input 1000 became 0111. Which operation explains it?</p>
+  <div class="warm-actions">
+    <button class="key ghost" id="warm-skip" type="button">SKIP TUTORIAL</button>
+    <button class="key lime" id="warm-continue" type="button" disabled>LET'S PLAY</button>
+  </div>
+</dialog>
+
 <div id="toast" role="status"></div>
 
 <script src="js/engine.js"></script>
