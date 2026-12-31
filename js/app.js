@@ -287,7 +287,7 @@ function compatibleOptions() {
   ));
 }
 function canRunPatch(index) {
-  if (index < 0 || P.log.length < (P.minProbes || 0)) return false;
+  if (index < 0) return false;
   const viable = compatibleOptions();
   return viable.length === 1 && viable[0] === P.options[index];
 }
@@ -322,18 +322,6 @@ function suggestedProbe() {
     if (eliminated > bestEliminated) { best = input; bestEliminated = eliminated; }
   }
   return best ? { input: best, eliminated: bestEliminated } : null;
-}
-function useSuggestedProbe() {
-  if (P.phase !== 'solve') return;
-  const idea = suggestedProbe();
-  if (!idea) { toast('No fresh signal is available'); return; }
-  P.on = -1;
-  setInput(idea.input, null);
-  drawRows();
-  $('benchnote').textContent = idea.eliminated
-    ? `Suggested signal should eliminate ${idea.eliminated} remaining patch${idea.eliminated === 1 ? '' : 'es'}.`
-    : 'Use this fresh signal to confirm the only remaining patch.';
-  Sound.tap();
 }
 function drawProbe() {
   const b = $('probe'), suggest = $('suggest-probe');
@@ -405,9 +393,7 @@ function drawActs() {
   $('acts').innerHTML = `<button class="key ghost" data-act="hint" ${live && left ? '' : 'disabled'}>REQUEST HINT (${left})</button><button class="key" data-act="run" ${live && ready ? '' : 'disabled'}>RUN DIAGNOSTIC</button>`;
   if (live && P.minProbes > 0 && !ready) {
     const viable = compatibleOptions().length;
-    $('benchnote').textContent = P.log.length < P.minProbes
-      ? `Probe the module: ${P.minProbes - P.log.length} more required.`
-      : `${viable} patches still fit. Try a different signal.`;
+    $('benchnote').textContent = `${viable} patches still fit. Probe a new input to narrow the possibilities.`;
   }
 }
 function choose(i) {
