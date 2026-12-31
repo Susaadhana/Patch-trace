@@ -109,10 +109,10 @@ $('chip').addEventListener('click', poke);
 $('chip').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); poke(); } });
 
 function renderHome() {
-  const d = PT.daily(), run = dailyRun();
+  const d = PT.daily(), run = dailyRun(), attempted = hasDailyAttempt(d.key);
   const secs = LEVELS.reduce((s, l) => s + l.seconds, 0);
   $('info').innerHTML = [
-    ['Daily challenge', `#${d.number}`, run ? `<span class="done">Restored today: ${fmt(run.score)} points</span>` : '<span class="live">Not played yet today</span>'],
+    ['Daily challenge', `#${d.number}`, run ? `<span class="done">Restored today: ${fmt(run.score)} points</span>` : attempted ? '<span class="done">Attempt completed today</span>' : '<span class="live">Not played yet today</span>'],
     ['Puzzles', '5', 'They get harder'],
     ['Time budget', clock(secs), 'Across all five traces'],
     ['Personal best', store.best ? fmt(store.best) : 'None yet', store.best ? 'Can you top it?' : 'Set one this round'],
@@ -136,10 +136,8 @@ function go() {
 }
 addEventListener('hashchange', go);
 const goHash = name => {
-  if (location.hash === '#' + name) {
-    if (MENU[name]) show(name);
-    else go();
-  } else location.hash = name;
+  if (location.hash === '#' + name) go();
+  else location.hash = name;
 };
 /* Same-hash links do not fire hashchange. Make results navigation work even
    when a round was launched from the destination page. */
@@ -173,7 +171,7 @@ function renderRanks() {
   const runs = store.runs.filter(r => tab === 'daily' ? r.mode === 'daily' && r.day === day : r.mode === 'play').sort(rank).slice(0, 20);
   const mine = runs.findIndex(r => r.name === me());
   if (!runs.length) {
-    $('ranks').innerHTML = `<div class="empty">${Art.bug(2)}<h3>${tab === 'daily' ? 'Nobody has restored today’s signal' : 'No rounds on record'}</h3><p>${tab === 'daily' ? 'Finish today’s challenge and first place here is yours. Pass the device around and let friends add their own nickname.' : 'Finish a PLAY NOW round and it will be ranked here.'}</p><button class="key" data-act="${tab === 'daily' ? 'daily' : 'play'}">${tab === 'daily' ? 'DAILY CHALLENGE' : 'PLAY NOW'}</button></div>`;
+    $('ranks').innerHTML = `<div class="empty">${Art.bug(2)}<h3>${tab === 'daily' ? 'Nobody has restored today’s signal' : 'No rounds on record'}</h3><p>${tab === 'daily' ? 'Finish today’s challenge and first place here is yours. Use this device’s daily board to compare scores.' : 'Finish a PLAY NOW round and it will be ranked here.'}</p><button class="key" data-act="${tab === 'daily' ? 'daily' : 'play'}">${tab === 'daily' ? 'DAILY CHALLENGE' : 'PLAY NOW'}</button></div>`;
     return;
   }
   const look = [['#c4ff3e', 250, 0], ['#3ce7ff', 216, 1], ['#a68bff', 190, 2]];
@@ -266,11 +264,6 @@ function startRound(mode, level = 0) {
   const alreadyAttempted = mode === 'daily' && hasDailyAttempt(d.key);
   const ranked = mode === 'play' || (mode === 'daily' && !alreadyAttempted);
   round = { mode, level, day: d, puzzles: PT.makeRound(seed, level), i: 0, score: 0, streak: 0, best: 0, runs: 0, time: 0, log: [], ranked };
-  if (mode === 'daily' && !alreadyAttempted) {
-    store.dailyAttempts.push(d.key);
-    store.dailyAttempts = [...new Set(store.dailyAttempts)].slice(-60);
-    save();
-  }
   if ($('menu').open) $('menu').close();
   Sound.start(); show('play'); $('score').textContent = 0;
   if (mode === 'daily' && !round.ranked) toast('Replay: your first run today is the one that ranks');
@@ -305,7 +298,7 @@ async function loadTrace() {
 }
 const evidence = () => [...P.traces, ...P.log];
 function compatibleOptions() {
-  return P.options.filter(option => evidence().every(trace =>
+  return P.options.filter((option, index) => !P.out.has(index) && evidence().every(trace =>
     PT.same(PT.apply(option.steps, trace.input), trace.output)
   ));
 }
@@ -445,7 +438,7 @@ const triesLeft = () => RULES.tries - P.wrong;
 
 async function run() {
   const p = P; if (p.phase !== 'solve' || p.sel < 0) return;
-  p.phase = 'run'; round.runs++; drawActs(); drawProbe();
+  p.phase = 'run'; drawActs(); drawProbe();
   const opt = p.options[p.sel], marks = {};
   document.querySelectorAll('.card').forEach(c => c.disabled = true);
   if (innerWidth <= 640) $('rig').scrollIntoView({ block: 'center', behavior: still.matches ? 'auto' : 'smooth' });
@@ -480,7 +473,7 @@ async function run() {
   solve(opt);
 }
 async function miss(opt, t, got, i, marks, label = `Trace ${i + 1}`) {
-  const p = P; Sound.wrong(); p.wrong++; p.out.add(p.sel); p.sel = -1; round.streak = 0;
+  const p = P; round.runs++; Sound.wrong(); p.wrong++; p.out.add(p.sel); p.sel = -1; round.streak = 0;
   $('streak').textContent = 0; $('strk').classList.remove('hot');
   $('box').classList.add('laugh');
   if (!triesLeft()) { await wait(900); if (alive(p)) lose('Out of tries'); return; }
@@ -490,7 +483,7 @@ async function miss(opt, t, got, i, marks, label = `Trace ${i + 1}`) {
   $('box').className = 'box'; drawWires([]); p.phase = 'solve'; pickRow(i); drawRows({ [i]: 'fail' }); drawActs();
 }
 async function solve(opt) {
-  const p = P; p.ok = true; p.phase = 'done'; Sound.win();
+  const p = P; round.runs++; p.ok = true; p.phase = 'done'; Sound.win();
   if (!p.wrong) round.streak++; round.best = Math.max(round.best, round.streak);
   const pts = PT.score({ level: p.level, secondsLeft: round.mode === 'practice' ? 0 : p.left, wrong: p.wrong, hints: p.hints, streak: round.streak });
   const from = round.score; round.score += pts.total; finish(pts.total);
@@ -582,6 +575,10 @@ function results() {
   const r = lastRound = round, wins = r.log.filter(l => l.ok).length, prev = store.best;
   r.acc = Math.round(wins / Math.max(r.runs, 1) * 100);
   if (r.mode !== 'practice' && r.ranked) {
+    if (r.mode === 'daily') {
+      store.dailyAttempts.push(r.day.key);
+      store.dailyAttempts = [...new Set(store.dailyAttempts)].slice(-60);
+    }
     store.runs.push({ name: me(), mode: r.mode, day: r.day.key, score: r.score, acc: r.acc, time: Math.round(r.time) });
     store.runs = store.runs.sort(rank).filter((x, i, all) => x.day === r.day.key || all.slice(0, i).filter(y => y.mode === x.mode).length < 50);
     store.best = Math.max(prev, r.score); save();
