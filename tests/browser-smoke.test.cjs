@@ -130,9 +130,7 @@ test('browser boots, completes a five-puzzle round, retries, shares, and navigat
     assert.equal(state.valid.length, 1, `level ${level} must become uniquely solvable from its evidence`);
     await selectAndRun(state.valid[0]);
     await page.waitForFunction(() => !!document.querySelector('#acts [data-act="next"]'));
-    if (level < 5) {
-      await page.locator('#acts [data-act="next"]').click();
-    }
+    await page.locator('#acts [data-act="next"]').click();
   }
 
   assert.equal(await page.locator('#v-results').isVisible(), true, 'a complete five-puzzle round should reach results');
