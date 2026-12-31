@@ -116,10 +116,10 @@ $('chip').addEventListener('click', poke);
 $('chip').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); poke(); } });
 
 function renderHome() {
-  const d = PT.daily(), run = dailyRun(), attempted = hasDailyAttempt(d.key);
+  const d = PT.daily(), run = dailyRun(), attempted = hasDailyAttempt(d.key), inProgress = !!readDailySave(d.key);
   const secs = LEVELS.reduce((s, l) => s + l.seconds, 0);
   $('info').innerHTML = [
-    ['Daily challenge', `#${d.number}`, run ? `<span class="done">Restored today: ${fmt(run.score)} points</span>` : attempted ? '<span class="done">Attempt completed today</span>' : '<span class="live">Not played yet today</span>'],
+    ['Daily challenge', `#${d.number}`, run ? `<span class="done">Restored today: ${fmt(run.score)} points</span>` : attempted ? '<span class="done">Attempt completed today</span>' : inProgress ? '<span class="live">Challenge in progress · resume available</span>' : '<span class="live">Not played yet today</span>'],
     ['Puzzles', '5', 'They get harder'],
     ['Time budget', clock(secs), 'Across all five traces'],
     ['Personal best', store.best ? fmt(store.best) : 'None yet', store.best ? 'Can you top it?' : 'Set one this round'],
