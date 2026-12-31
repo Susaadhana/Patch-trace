@@ -22,7 +22,7 @@ test('swap-halves exchanges the first and second half of a signal', () => {
 test('XOR mask flips alternating positions without moving bits', () => {
   assert.deepEqual(PT.apply(['msk'], [1, 0, 0, 1]), [0, 0, 1, 1]);
   assert.deepEqual(PT.apply(['msk'], [0, 1, 1, 0, 0, 1]), [1, 1, 0, 0, 1, 1]);
-  assert.deepEqual(PT.apply(['rev', 'msk'], [1, 0, 0, 0]), [1, 1, 0, 0]);
+  assert.deepEqual(PT.apply(['rev', 'msk'], [1, 0, 0, 0]), [1, 0, 1, 1]);
 });
 
 test('daily challenge key and number are deterministic and timezone independent', () => {
