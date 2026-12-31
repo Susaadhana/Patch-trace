@@ -1,4 +1,4 @@
-name: Deploy PATCH//TRACE to GitHub Pages
+name: Test and deploy PATCH//TRACE to GitHub Pages
 
 "on":
   push:
@@ -24,8 +24,21 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Test puzzle engine
-        run: node --test tests/engine.test.js
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install browser-test dependency outside the site artifact
+        run: npm install --prefix /tmp/patch-trace-test --no-save --no-package-lock playwright@1.56.1
+
+      - name: Install Chromium
+        run: /tmp/patch-trace-test/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Test puzzle engine and browser gameplay
+        env:
+          NODE_PATH: /tmp/patch-trace-test/node_modules
+        run: node --test tests/engine.test.js tests/browser-smoke.test.cjs
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
