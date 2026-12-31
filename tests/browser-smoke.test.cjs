@@ -185,21 +185,25 @@ test('browser boots, completes a five-puzzle round, retries, shares, and navigat
   }));
   assert.ok(spacing.introBottom >= 20 && spacing.buttonTop >= 18, 'home copy should have breathing room before the primary buttons');
 
-  // The daily lock is stored before play, independent of the chosen alias.
+  // An unfinished daily round must not consume the ranked attempt.
   await page.locator('.nav nav [data-act="daily"]').click();
   await waitForPuzzle();
   const attemptKey = await page.evaluate(() => window.PT.daily().key);
   let stored = await page.evaluate(() => JSON.parse(localStorage.getItem('patchtrace.v1')));
-  assert.ok(stored.dailyAttempts.includes(attemptKey), 'starting Daily Glitch should persist its one-attempt claim');
-  await page.evaluate(() => {
-    const value = JSON.parse(localStorage.getItem('patchtrace.v1'));
-    value.name = 'ALIAS-SWAP';
-    localStorage.setItem('patchtrace.v1', JSON.stringify(value));
-  });
+  assert.ok(!stored.dailyAttempts.includes(attemptKey), 'starting a daily round must not permanently claim the attempt');
   await page.reload({ waitUntil: 'networkidle' });
   await page.locator('.nav nav [data-act="daily"]').click();
-  await page.waitForFunction(() => document.querySelector('#toast')?.classList.contains('on'));
-  assert.match(await page.locator('#toast').textContent(), /first run today|replay/i, 'changing nickname or restarting must not grant another ranked daily attempt');
+  await waitForPuzzle();
+  stored = await page.evaluate(() => JSON.parse(localStorage.getItem('patchtrace.v1')));
+  assert.ok(!stored.dailyAttempts.includes(attemptKey), 'refreshing an unfinished daily round must preserve eligibility');
+  // Quit must end the round and close the pause dialog even when #home is already active.
+  await page.evaluate(() => history.replaceState({}, '', location.pathname + '#home'));
+  await page.locator('#pause').click();
+  await page.locator('#menu [data-act="quit"]').click();
+  assert.equal(await page.locator('#menu').evaluate(dialog => dialog.open), false, 'quit to home must close the pause menu');
+  assert.equal(await page.locator('#v-home').isVisible(), true, 'quit to home must navigate away from the round');
+  const storedAfterQuit = await page.evaluate(() => JSON.parse(localStorage.getItem('patchtrace.v1')));
+  assert.ok(!storedAfterQuit.dailyAttempts.includes(attemptKey), 'quitting an unfinished daily must not consume the attempt');
 
   assert.deepEqual(runtimeErrors, [], 'the browser must have no JavaScript runtime or console errors');
   await context.close();
