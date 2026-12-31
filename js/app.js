@@ -10,7 +10,7 @@ const { LEVELS, RULES } = PT;
 
 /* ---------- Local records ---------- */
 const KEY = 'patchtrace.v1';
-const store = { name: '', sound: true, best: 0, runs: [] };
+const store = { name: '', sound: true, best: 0, runs: [], tutorialSeen: false };
 try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 if (!Array.isArray(store.runs)) store.runs = [];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
@@ -147,7 +147,7 @@ function renderPractice() {
   const about = ['One transformation, 4 bits', 'One transformation, 6 bits', 'One transformation, with combined decoys', 'A combination that includes a flip', 'Any two transformations, 8 bits'];
   $('levels').innerHTML = LEVELS.map((l, i) => `<button class="lvl" data-level="${i + 1}">${Art.bug(i)}<b>${l.system}</b><small>${about[i]}</small><em>Practice level ${i + 1}</em></button>`).join('');
 }
-$('levels').addEventListener('click', e => { const b = e.target.closest('.lvl'); if (b) startRound('practice', +b.dataset.level); });
+$('levels').addEventListener('click', e => { const b = e.target.closest('.lvl'); if (b) launchRound('practice', +b.dataset.level); });
 
 let tab = 'daily';
 function renderRanks() {
@@ -180,12 +180,70 @@ function renderHow() {
   $('demo').innerHTML = demoBits.map((b, i) => bitBtn(b, i)).join('');
   $('ops').innerHTML = PT.singles()
     .map(o => `<div class="op"><b>${o.name}</b>${Art.icon(o.steps)}<span class="res">${PT.apply(o.steps, demoBits).join('')}</span><small>${o.desc}</small></div>`).join('');
-  $('rules').innerHTML = [`Each repair is worth ${PT.basePoints(1)} to ${PT.basePoints(5)} points, rising with difficulty.`, `Every second left adds ${RULES.perSecond} points.`, `First-try repairs build a streak: +${RULES.streakBonus} more each time.`, `A wrong patch costs ${RULES.wrongCost}, a hint costs ${RULES.hintCost}. A repair always earns at least ${RULES.minimum}.`, 'If time or tries run out, the answer is shown and you move on.', 'Your first daily run of the day is the one that ranks.'].map(t => `<li>${t}</li>`).join('');
+  $('rules').innerHTML = [`Each repair is worth ${PT.basePoints(1)} to ${PT.basePoints(5)} points, rising with difficulty.`, `Every second left adds ${RULES.perSecond} points.`, `First-try repairs build a streak: +${RULES.streakBonus} more each time.`, `A wrong patch costs ${RULES.wrongCost}, a hint costs ${RULES.hintCost}. A repair always earns at least ${RULES.minimum}.`, 'If time or tries run out, the answer is shown and you move on.', 'Your first daily run of the day is the one that ranks.', 'Advanced levels hide clues until you probe. The final system introduces an alternating XOR mask.'].map(t => `<li>${t}</li>`).join('');
 }
 $('demo').addEventListener('click', e => { const i = e.target.dataset.i; if (i !== undefined) { demoBits[i] ^= 1; Sound.tap(); renderHow(); $('demo').children[i].focus(); } });
 
+/* ---------- First-play interactive warm-up ---------- */
+let warmupTimer = null, warmupSeconds = 20, warmupSolved = false;
+function beginWarmupClock() {
+  clearInterval(warmupTimer);
+  warmupSeconds = 20; warmupSolved = false;
+  $('warm-clock').textContent = '00:20';
+  $('warm-feedback').textContent = 'Input 1000 became 0111. Which operation explains it?';
+  $('warm-continue').disabled = true;
+  document.querySelectorAll('[data-warm-step]').forEach(b => { b.disabled = false; b.classList.remove('chosen','correct'); });
+  warmupTimer = setInterval(() => {
+    if (warmupSolved) return;
+    warmupSeconds--;
+    $('warm-clock').textContent = '00:' + String(Math.max(0,warmupSeconds)).padStart(2,'0');
+    if (warmupSeconds <= 0) {
+      clearInterval(warmupTimer);
+      $('warm-feedback').textContent = 'Time. The answer is Flip bits: every 1 becomes 0 and every 0 becomes 1.';
+      $('warm-continue').disabled = false;
+      warmupSolved = true;
+    }
+  }, 1000);
+}
+function chooseWarmup(step, button) {
+  if (warmupSolved) return;
+  document.querySelectorAll('[data-warm-step]').forEach(b => b.classList.remove('chosen','correct'));
+  button.classList.add('chosen');
+  if (step === 'not') {
+    warmupSolved = true; clearInterval(warmupTimer);
+    button.classList.add('correct');
+    $('warm-feedback').textContent = 'Exactly! Flip bits changes every 1 to 0 and every 0 to 1. You are ready for the real traces.';
+    $('warm-continue').disabled = false;
+    Sound.ok(0);
+  } else {
+    $('warm-feedback').textContent = step === 'rev'
+      ? 'Not quite. Reversing 1000 gives 0001. Compare each output bit with its input.'
+      : 'Not quite. Swapping pairs gives 0100. The target is 0111.';
+    Sound.wrong();
+  }
+}
+function closeWarmupAndStart() {
+  clearInterval(warmupTimer);
+  store.tutorialSeen = true; save();
+  const mode = $('warmup').dataset.mode || 'play';
+  const level = Number($('warmup').dataset.level || 0);
+  $('warmup').close();
+  startRound(mode, level);
+}
+document.querySelectorAll('[data-warm-step]').forEach(button => button.addEventListener('click', () => chooseWarmup(button.dataset.warmStep, button)));
+$('warm-continue').addEventListener('click', closeWarmupAndStart);
+$('warm-skip').addEventListener('click', closeWarmupAndStart);
+$('warmup').addEventListener('cancel', () => clearInterval(warmupTimer));
+
 /* ---------- Round ---------- */
 /* round is the whole game, P is the state of the current trace */
+function launchRound(mode, level = 0) {
+  if (store.tutorialSeen) return startRound(mode, level);
+  $('warmup').dataset.mode = mode;
+  $('warmup').dataset.level = String(level);
+  $('warmup').showModal();
+  beginWarmupClock();
+}
 function startRound(mode, level = 0) {
   const d = PT.daily();
   const seed = mode === 'daily' ? 'daily ' + d.key : 'r' + Math.random() + Date.now();
@@ -215,9 +273,24 @@ async function loadTrace() {
   say(`<b>Connecting to the ${p.system.toLowerCase()}</b><span>${p.glitch} is somewhere in there.</span>`); drawActs(); scrollTo(0, 0);
   await wait(650); if (!alive(p)) return;
   p.phase = 'solve'; pickRow(0);
-  say(`<b>${p.glitch} is scrambling this signal</b><span>Compare the traces, or change the input bits and send a probe.</span>`); drawActs();
+  if (p.minProbes > 0) {
+    say(`<b>Investigation required</b><span>These clues are deliberately incomplete. Send at least ${p.minProbes} probe${p.minProbes === 1 ? '' : 's'} to expose a unique patch.</span>`, 'tip');
+  } else {
+    say(`<b>${p.glitch} is scrambling this signal</b><span>Compare the traces, or change the input bits and send a probe.</span>`);
+  }
+  drawActs();
 }
 const evidence = () => [...P.traces, ...P.log];
+function compatibleOptions() {
+  return P.options.filter(option => evidence().every(trace =>
+    PT.same(PT.apply(option.steps, trace.input), trace.output)
+  ));
+}
+function canRunPatch(index) {
+  if (index < 0 || P.log.length < (P.minProbes || 0)) return false;
+  const viable = compatibleOptions();
+  return viable.length === 1 && viable[0] === P.options[index];
+}
 function drawRows(marks = {}) {
   const cells = a => a.map(b => `<u class="${b ? 'one' : ''}">${b}</u>`).join('');
   const short = P.n < 6 && innerWidth <= 640;
@@ -278,6 +351,8 @@ async function probe() {
   if (!alive(p)) return;
   $('pulses').innerHTML = ''; $('box').classList.remove('busy');
   p.log.push({ input, output }); p.phase = 'solve'; pickRow(evidence().length - 1); drawActs();
+  const viable = compatibleOptions().length;
+  say(`<b>Probe recorded</b><span>${viable === 1 ? 'Only one patch now matches every trace. Select it and run the diagnostic.' : viable + ' patches still fit. Change the signal and probe again.'}</span>`, 'tip');
   if (p.left <= 0 && round.mode !== 'practice') lose('Time ran out');
 }
 
@@ -285,7 +360,14 @@ function say(html, cls = '') { const s = $('say'); s.className = 'say'; void s.o
 function drawActs() {
   if (P.phase === 'done') { $('acts').innerHTML = `<button class="key wide lime" data-act="next">${round.i < 4 ? 'NEXT TRACE' : 'SEE RESULTS'}</button>`; return; }
   const live = P.phase === 'solve', left = RULES.hints - P.hints;
-  $('acts').innerHTML = `<button class="key ghost" data-act="hint" ${live && left ? '' : 'disabled'}>REQUEST HINT (${left})</button><button class="key" data-act="run" ${live && P.sel >= 0 ? '' : 'disabled'}>RUN DIAGNOSTIC</button>`;
+  const ready = canRunPatch(P.sel);
+  $('acts').innerHTML = `<button class="key ghost" data-act="hint" ${live && left ? '' : 'disabled'}>REQUEST HINT (${left})</button><button class="key" data-act="run" ${live && ready ? '' : 'disabled'}>RUN DIAGNOSTIC</button>`;
+  if (live && P.minProbes > 0 && !ready) {
+    const viable = compatibleOptions().length;
+    $('benchnote').textContent = P.log.length < P.minProbes
+      ? `Probe the module: ${P.minProbes - P.log.length} more required.`
+      : `${viable} patches still fit. Try a different signal.`;
+  }
 }
 function choose(i) {
   if (P.phase !== 'solve' || P.out.has(i) || !P.options[i]) return;
@@ -298,6 +380,12 @@ const triesLeft = () => RULES.tries - P.wrong;
 
 async function run() {
   const p = P; if (p.phase !== 'solve' || p.sel < 0) return;
+  if (!canRunPatch(p.sel)) {
+    const viable = compatibleOptions().length;
+    say(`<b>More investigation needed</b><span>${viable > 1 ? viable + ' patches still explain the evidence. Change the input and send another probe.' : 'Complete the required probes before running this patch.'}</span>`, 'tip');
+    drawActs();
+    return;
+  }
   p.phase = 'run'; round.runs++; drawActs(); drawProbe();
   const opt = p.options[p.sel], marks = {};
   document.querySelectorAll('.card').forEach(c => c.disabled = true);
@@ -430,7 +518,10 @@ function results() {
 }
 function copy() {
   const r = lastRound; if (!r) return;
-  const text = `PATCH//TRACE ${{ daily: 'Daily #' + r.day.number, play: 'quick round', practice: 'practice level ' + r.level }[r.mode]}\n${r.log.map(l => l.ok ? '■' : '□').join(' ')}  ${fmt(r.score)} points in ${clock(r.time)}`;
+  const modeLabel = { daily: 'DAILY GLITCH #' + r.day.number, play: 'QUICK ROUND', practice: 'PRACTICE LEVEL ' + r.level }[r.mode];
+  const grid = r.log.map(l => l.ok ? '🟩' : '⬛').join('');
+  const gameUrl = location.href.split('#')[0];
+  const text = `PATCH//TRACE | ${modeLabel}\\n${grid}\\nScore: ${fmt(r.score)} points • Accuracy: ${r.acc}% • Time: ${clock(r.time)}\\nCan you beat my signal score?\\nPlay: ${gameUrl}`;
   const ok = () => { $('copy').textContent = 'COPIED'; toast('Result copied'); };
   const old = () => { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); const done = document.execCommand('copy'); t.remove(); done ? ok() : toast('Copying is blocked in this browser'); };
   navigator.clipboard?.writeText ? navigator.clipboard.writeText(text).then(ok, old) : old();
@@ -438,7 +529,7 @@ function copy() {
 
 /* ---------- Input ---------- */
 const ACT = {
-  play: () => startRound('play'), daily: () => startRound('daily'), again: () => startRound(lastRound?.mode || 'play', lastRound?.level),
+  play: () => launchRound('play'), daily: () => launchRound('daily'), again: () => startRound(lastRound?.mode || 'play', lastRound?.level),
   sound: () => { store.sound = !store.sound; save(); drawSound(); Sound.tap(); },
   pause, resume: () => $('menu').close(), restart: () => startRound(round.mode, round.level), quit: () => goHash('home'),
   probe, run, hint, next, copy,
