@@ -2,26 +2,30 @@
 
 **Think logically. Find the glitch. Restore the signal.**
 
-PATCH//TRACE is a browser-first logic investigation game. Each round has five systems to repair. Read the input/output traces, probe the broken module, infer the hidden transformation, and choose the patch that explains every example.
+PATCH//TRACE is a browser-first logic investigation game. Each round has five systems to repair. Read the input/output traces, experiment with signal patterns, probe the broken module, and identify the transformation that explains every result.
 
 ## Play
 
 - **Daily Glitch** gives everyone the same five-puzzle sequence for the UTC date.
 - **Quick Round** creates a fresh five-puzzle sequence.
 - **Practice Mode** lets you study any level without a countdown.
-- Each puzzle has four candidate patches, three attempts, optional hints, and (outside Practice) a limited number of probes.
+- A short, skippable first-play tutorial teaches the core idea in about 20 seconds.
+- Each puzzle has four candidate patches, three attempts, optional hints, and up to three probes.
+- The later systems reveal fewer clues. You must probe them and use the new evidence before the diagnostic can run.
+- The final system introduces an alternating XOR mask.
 - Successful repairs award points for difficulty, time remaining, and streaks.
+- Results include a shareable, Wordle-style score summary that can be copied and posted.
 - Your nickname, personal best, sound preference, and local score records are stored in this browser only.
 
 There is no sign-in, payment, external API, analytics, or personal-information form.
 
 ## Play online
 
-The GitHub Pages site is intended to be published at:
+The GitHub Pages site is published at:
 
 <https://susaadhana.github.io/Patch-trace/>
 
-The link becomes playable after the GitHub Pages deployment workflow completes successfully. The game uses relative asset paths so it works from this project-site subpath.
+If the latest deployment was just triggered, allow GitHub Pages to finish publishing before testing the link. The game uses relative asset paths so it works from this project-site subpath.
 
 ## Run locally
 
@@ -38,6 +42,8 @@ Run the logic tests with Node.js 18 or newer:
 ```bash
 node --test tests/engine.test.js
 ```
+
+The test suite checks all seven transformations, XOR behavior, deterministic daily puzzles, four distinct answer choices, and that advanced puzzles become uniquely solvable from their probe evidence.
 
 ## GitHub Pages deployment
 
