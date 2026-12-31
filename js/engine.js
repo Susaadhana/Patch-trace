@@ -161,7 +161,56 @@
       }
     }
     if (!selected || !selected.length) throw new Error('Could not construct traces for level ' + level);
-    return { level, ...cfg, options, answer, traces: selected.map(({ input, output }) => ({ input, output })) };
+
+    const traces = selected.map(({ input, output }) => ({ input, output }));
+    const stillPossible = decoys.filter(option => traces.every(trace =>
+      same(apply(option.steps, trace.input), trace.output)
+    ));
+
+    /* Find a short, deterministic set of player-chosen signals that separates
+       the answer from every remaining decoy. There are at most three decoys. */
+    const probeMasks = new Map();
+    for (let mask = 1; mask < (1 << n) - 1; mask++) {
+      const input = Array.from({ length: n }, (_, i) => (mask >> (n - 1 - i)) & 1);
+      const output = apply(answer.steps, input);
+      let coverage = 0;
+      stillPossible.forEach((decoy, i) => {
+        if (!same(apply(decoy.steps, input), output)) coverage |= (1 << i);
+      });
+      if (coverage && !probeMasks.has(coverage)) probeMasks.set(coverage, input);
+    }
+    const full = (1 << stillPossible.length) - 1;
+    let probePlan = [];
+    if (full) {
+      const groups = [...probeMasks.entries()];
+      outer: for (let count = 1; count <= Math.min(3, stillPossible.length); count++) {
+        const chosen = [];
+        function search(at, covered) {
+          if (chosen.length === count) {
+            if (covered === full) { probePlan = chosen.map(entry => entry[1]); return true; }
+            return false;
+          }
+          for (let i = at; i < groups.length; i++) {
+            chosen.push(groups[i]);
+            if (search(i + 1, covered | groups[i][0])) return true;
+            chosen.pop();
+          }
+          return false;
+        }
+        if (search(0, 0)) break outer;
+      }
+    }
+    if (cfg.minProbes > 0 && !probePlan.length) {
+      throw new Error('Could not create an informative probe for level ' + level);
+    }
+    /* Make the challenge require its advertised number of deliberate probes. */
+    while (probePlan.length < cfg.minProbes) {
+      const mask = probePlan.length + 1;
+      const input = Array.from({ length: n }, (_, i) => (mask >> (n - 1 - i)) & 1);
+      if (!probePlan.some(existing => same(existing, input))) probePlan.push(input);
+    }
+    const minProbes = cfg.minProbes > 0 ? Math.max(cfg.minProbes, probePlan.length) : 0;
+    return { level, ...cfg, minProbes, options, answer, traces, probePlan };
   }
 
   function makeRound(seed, level = 0) {
