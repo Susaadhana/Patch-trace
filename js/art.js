@@ -29,7 +29,7 @@
       steps.forEach((s, k) => {
         const p = PT.PRIMS[s], to = p.map(at, n), y = pad + k * sh, m = sh / 2;
         d += `C${X(at)} ${y + m} ${X(to)} ${y + m} ${X(to)} ${y + sh}`;
-        if (p.inv) dots += `<circle cx="${X(at)}" cy="${y + m}" r="${Math.min(w / n / 4, 8)}"/>`;
+        if (p.inv || (p.flip && p.flip(at, n))) dots += `<circle cx="${X(at)}" cy="${y + m}" r="${Math.min(w / n / 4, 8)}"/>`;
         at = to;
       });
       svg += `<g style="color:${hue(i, n)}"><path data-i="${i}" d="${d}V${h}"/>${dots}</g>`;
