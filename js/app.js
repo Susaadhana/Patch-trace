@@ -309,11 +309,44 @@ function setOut(output, cls = () => '') {
   drawProbe();
 }
 function pickRow(i) { P.on = i; const t = evidence()[i]; setInput(t.input, t.output); drawRows(); $('benchnote').textContent = i < P.traces.length ? `Showing trace ${i + 1}` : 'Showing your probe'; }
+function suggestedProbe() {
+  const used = new Set(evidence().map(t => t.input.join('')));
+  const viable = compatibleOptions();
+  let best = null, bestEliminated = -1;
+  for (let mask = 1; mask < (1 << P.n) - 1; mask++) {
+    const input = Array.from({ length: P.n }, (_, i) => (mask >> (P.n - 1 - i)) & 1);
+    const key = input.join('');
+    if (used.has(key)) continue;
+    const target = PT.apply(P.steps, input);
+    const eliminated = viable.filter(option => !PT.same(PT.apply(option.steps, input), target)).length;
+    if (eliminated > bestEliminated) { best = input; bestEliminated = eliminated; }
+  }
+  return best ? { input: best, eliminated: bestEliminated } : null;
+}
+function useSuggestedProbe() {
+  if (P.phase !== 'solve') return;
+  const idea = suggestedProbe();
+  if (!idea) { toast('No fresh signal is available'); return; }
+  P.on = -1;
+  setInput(idea.input, null);
+  drawRows();
+  $('benchnote').textContent = idea.eliminated
+    ? `Suggested signal should eliminate ${idea.eliminated} remaining patch${idea.eliminated === 1 ? '' : 'es'}.`
+    : 'Use this fresh signal to confirm the only remaining patch.';
+  Sound.tap();
+}
 function drawProbe() {
-  const b = $('probe'), left = P.probes === Infinity ? 'unlimited' : `${P.probes} left`;
+  const b = $('probe'), suggest = $('suggest-probe');
+  const left = P.probes === Infinity ? 'unlimited' : `${P.probes} left`;
   b.disabled = P.phase !== 'solve' || !!P.known || !P.probes;
   b.textContent = P.phase === 'done' ? 'Module repaired' : !P.probes ? 'No probes left' : P.known ? `Change a bit to probe (${left})` : `SEND PROBE (${left})`;
   if (P.phase === 'done' && !P.ok) b.textContent = 'Module revealed';
+  if (suggest) {
+    const idea = P.phase === 'solve' && !P.known && P.probes ? suggestedProbe() : null;
+    suggest.hidden = !idea;
+    suggest.disabled = !idea;
+    suggest.textContent = idea ? `USE SUGGESTED INPUT · ${idea.input.join('')}` : 'USE SUGGESTED INPUT';
+  }
 }
 const stub = 28;
 function drawWires(steps, lit = false) {
@@ -341,8 +374,15 @@ async function flow(input, steps, ms, color) {
 }
 async function probe() {
   const p = P; if (p.phase !== 'solve' || p.known || !p.probes) return;
+  const input = [...p.input], output = PT.apply(p.steps, input);
+  const before = compatibleOptions();
+  const after = before.filter(option => PT.same(PT.apply(option.steps, input), output));
+  if (before.length > 1 && after.length === before.length) {
+    say('<b>No new clue in that signal</b><span>Try a different input pattern. This probe was not spent.</span>', 'tip');
+    return;
+  }
   p.phase = 'busy'; p.probes--; Sound.probe(); drawProbe(); drawActs();
-  const x = i => (i + .5) / p.n * 100 + '%', input = [...p.input], output = PT.apply(p.steps, input);
+  const x = i => (i + .5) / p.n * 100 + '%';
   $('box').classList.add('busy');
   await Promise.all(input.map((b, i) => pulse(dot(b, '#3ce7ff'), [{ left: x(i), top: 0 }, { left: x(i), top: '20%', opacity: 1 }, { left: '50%', top: '50%', opacity: 0 }], 380)));
   await wait(260); if (!alive(p)) return;
@@ -353,6 +393,7 @@ async function probe() {
   p.log.push({ input, output }); p.phase = 'solve'; pickRow(evidence().length - 1); drawActs();
   const viable = compatibleOptions().length;
   say(`<b>Probe recorded</b><span>${viable === 1 ? 'Only one patch now matches every trace. Select it and run the diagnostic.' : viable + ' patches still fit. Change the signal and probe again.'}</span>`, 'tip');
+  drawProbe();
   if (p.left <= 0 && round.mode !== 'practice') lose('Time ran out');
 }
 
@@ -530,6 +571,7 @@ function copy() {
 /* ---------- Input ---------- */
 const ACT = {
   play: () => launchRound('play'), daily: () => launchRound('daily'), again: () => startRound(lastRound?.mode || 'play', lastRound?.level),
+  suggest: useSuggestedProbe,
   sound: () => { store.sound = !store.sound; save(); drawSound(); Sound.tap(); },
   pause, resume: () => $('menu').close(), restart: () => startRound(round.mode, round.level), quit: () => goHash('home'),
   probe, run, hint, next, copy,
